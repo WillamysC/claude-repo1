@@ -45,7 +45,8 @@ describe("painel", () => {
   it("o conector entrega o link do painel com o endereço público e a validade", async () => {
     const { resp } = await negocioComDados();
     expect(resp).toMatch(/^Painel do Sial Gourmet \(vale até \d{2}\/\d{2}\):\nhttps:\/\/caderninho\.exemplo\/painel\/[A-Za-z0-9_-]{32}\n/);
-    expect(resp).toContain("só mostra, não altera nada");
+    expect(resp).toContain("também anotar vendas e pagamentos");
+    expect(resp).toContain("não encaminhe");
   });
 
   it("serve a página com cabeçalhos de proteção, e recusa link errado", async () => {
@@ -87,7 +88,10 @@ describe("painel", () => {
     expect(decodeURIComponent(ana.cobranca.link)).toContain("Total em aberto: *R$ 11,00*");
     expect(ana.cobranca.texto).toContain("540511.00"); // Pix com o valor
     expect(d.clientes.map((c: any) => c.nome)).toEqual(["Ana Paula", "Bia"]);
-    expect(d.produtos).toEqual([{ nome: "Bolo de pote", preco: 800, custo: 300 }, { nome: "Brigadeiro", preco: 250, custo: null }]);
+    expect(d.produtos).toEqual([
+      { id: expect.any(String), nome: "Bolo de pote", preco: 800, custo: 300 },
+      { id: expect.any(String), nome: "Brigadeiro", preco: 250, custo: null },
+    ]);
     // O resumo do conector diz o mesmo ponto de equilíbrio.
     const resumo = await chamar("resumo_do_mes");
     expect(resumo).toContain(`Ponto de equilíbrio: ${(d.mes.pontoEquilibrio / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ")}`);

@@ -1,6 +1,6 @@
 "use strict";
-// Painel do Caderninho (só leitura). Telas: cada função devolve o HTML de uma tela a partir de `dados`/`extrato`.
-// Os três arquivos são scripts comuns carregados em ordem: util.js, telas.js, app.js.
+// Painel do Caderninho. Telas: cada função devolve o HTML de uma tela a partir de `dados`/`extrato`.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, app.js.
 function rota() { const h = location.hash.replace(/^#\/?/, ""); const [tela, id] = h.split("/"); return { tela: tela || "inicio", id }; }
 
 function renderAbas(atual) {
@@ -72,7 +72,7 @@ function listaClientes() {
 
 function telaClientes() {
   return cabecalho("Clientes", `${dados.clientes.length} no caderno`) +
-    `<input id="busca" type="search" placeholder="Buscar por nome ou telefone" value="${esc(busca)}" aria-label="Buscar cliente">
+    `<div class="row"><input id="busca" type="search" placeholder="Buscar por nome ou telefone" value="${esc(busca)}" aria-label="Buscar cliente"><button class="prim" data-act="nova-cliente">+ Cliente</button></div>
      <div class="lista" id="lista-clientes">${listaClientes()}</div>`;
 }
 
@@ -86,12 +86,13 @@ function telaCliente() {
     const val = l.tipo === "pagamento" ? `<span class="valor" style="color:var(--ok)">− ${brl(l.valor)}</span>` : `<span class="valor">${brl(l.total ?? l.valor)}</span>`;
     return `<div class="item" style="align-items:flex-start"><span class="marca ${tipo}"></span><div class="grow"><p>${esc(desc)}</p><p class="small muted">${dataLonga(l.data)}${sub ? " · " + sub : ""}</p></div>${val}</div>`;
   }).join("");
-  return `<header class="top"><a class="link" href="#clientes">‹ Clientes</a><button class="mini" data-act="atualizar">Atualizar</button></header>
+  return `<header class="top"><a class="link" href="#clientes">‹ Clientes</a><div class="row" style="gap:6px"><button class="mini" data-act="editar-cliente">Editar</button><button class="mini" data-act="atualizar">Atualizar</button></div></header>
   <section class="card">
     <div class="row"><div class="avatar" style="width:52px;height:52px;font-size:1.1rem">${esc(iniciais(c.nome))}</div>
       <div class="grow"><h1 style="font-size:1.4rem">${esc(c.nome)}</h1><p class="small muted">${esc(fone(c.telefone)) || "sem telefone cadastrado"}</p></div></div>
     <div><span class="eyebrow">${e.saldo > 0 ? "Deve" : e.saldo < 0 ? "Tem crédito" : "Saldo"}</span><div class="saldo-grande ${e.saldo > 0 ? "deve" : ""}">${brl(Math.abs(e.saldo))}</div>
       <p class="small muted">${c.limite ? `limite de fiado ${brl(c.limite)}` : "sem limite de fiado"}${c.limite && e.saldo > c.limite ? ' · <span class="chip perigo">passou do limite</span>' : ""}</p></div>
+    <div class="acoes"><button class="prim" data-act="nova-venda">Nova venda</button>${e.saldo > 0 ? '<button data-act="receber">Receber pagamento</button>' : ""}</div>
     ${e.cobranca ? `<div class="row wrapr">${botaoCobrar(e.cobranca, "Cobrar no WhatsApp", "")}<button data-act="copiar">Copiar mensagem</button></div>
       <details><summary class="small muted" style="cursor:pointer">Ver a mensagem</summary><div class="previa" style="margin-top:8px">${esc(e.cobranca.texto)}</div></details>
       ${c.telefone ? "" : '<p class="small muted">Sem telefone: o WhatsApp vai pedir para você escolher o contato.</p>'}` : ""}
@@ -160,4 +161,5 @@ function erro(e) {
     <p>${vencido ? 'Peça um link novo no chat: <b>"me manda o painel do Caderninho"</b>.' : esc(e.message)}</p>
     ${vencido ? "" : '<button data-act="atualizar">Tentar de novo</button>'}</section>`;
   $("#abas").innerHTML = "";
+  $("#fab").hidden = true;
 }

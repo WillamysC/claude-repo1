@@ -1,11 +1,12 @@
 "use strict";
-// Painel do Caderninho (só leitura). Estado, navegação por #, carregamento e eventos.
-// Os três arquivos são scripts comuns carregados em ordem: util.js, telas.js, app.js.
+// Painel do Caderninho. Estado, navegação por #, carregamento e eventos.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, app.js.
 let dados = null, extrato = null, busca = "";
 
 async function render() {
   const { tela, id } = rota();
   renderAbas(tela);
+  $("#fab").hidden = tela === "lucro" || tela === "cliente"; // na ficha, o botão "Nova venda" já está na tela
   const telas = { inicio: telaInicio, fiado: telaFiado, clientes: telaClientes, cliente: telaCliente, lucro: telaLucro };
   if (tela === "cliente" && (!extrato || extrato.cliente.id !== id)) {
     extrato = null;

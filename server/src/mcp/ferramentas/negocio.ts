@@ -42,8 +42,10 @@ export function registrarNegocio({ s, banco, neg, urlBase }: Contexto): void {
       title: "Link do painel",
       description:
         'Gera o link do painel visual do Caderninho (quem deve, extrato de cada cliente, lucro do mês), para abrir no navegador do celular. ' +
-        'Só mostra, não altera nada. Vale 30 dias. Use quando a pessoa pedir "o painel", "ver tudo", "a tela", "o link".',
+        'Pelo painel também dá para anotar vendas e pagamentos e cadastrar clientes. Vale 30 dias. Use SEMPRE que a pessoa pedir "o painel", "ver tudo", "a tela" ou "o link", ' +
+        "e mostre o endereço https devolvido, por extenso. Esta é a única forma de obter o link: não monte um painel nem crie um link por conta própria.",
       inputSchema: {},
+      annotations: { destructiveHint: false, openWorldHint: false },
     },
     async () => {
       if (!urlBase) return ok("O endereço público do servidor não está configurado (PUBLIC_URL).");
@@ -53,7 +55,7 @@ export function registrarNegocio({ s, banco, neg, urlBase }: Contexto): void {
       return ok(
         `Painel do ${neg.nome ?? "Caderninho"} (vale até ${venceTxt}):\n${urlBase}/painel/${token}\n\n` +
           "Abra no celular e salve na tela inicial (menu do navegador → Adicionar à tela inicial). " +
-          "O painel só mostra, não altera nada. Quem tiver o link vê o caderno: não encaminhe para outras pessoas.",
+          "Pelo painel dá para ver tudo e também anotar vendas e pagamentos. Quem tiver o link mexe no caderno: não encaminhe para outras pessoas.",
       );
     },
   );

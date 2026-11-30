@@ -5,7 +5,7 @@ import type { Negocio } from "./dominio/livro.js";
 /**
  * Acesso por link secreto. Dois tipos:
  *  - "mcp":    https://SERVIDOR/mcp/<token>     conector do chat de IA; lê e grava; sem validade.
- *  - "painel": https://SERVIDOR/painel/<token>  painel visual; só leitura; vence (padrão 30 dias).
+ *  - "painel": https://SERVIDOR/painel/<token>  painel visual; vê e anota (vendas, pagamentos, clientes); vence (padrão 30 dias).
  * Quem tem o link acessa o caderno, então ele é tratado como senha. Guardamos só o hash.
  */
 export type Escopo = "mcp" | "painel";
