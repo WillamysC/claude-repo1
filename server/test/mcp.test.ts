@@ -40,6 +40,19 @@ describe("conector MCP", () => {
     await expect(conectar(token)).rejects.toThrow();
   });
 
+  it("aceita o link com barra no final e registra a chamada sem expor o código", async () => {
+    const { token } = await novoNegocio();
+    const linhas: string[] = [];
+    const appLog = criarApp({ banco, log: (m) => linhas.push(m) });
+    const corpo = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+    const r = await appLog.request(`/mcp/${token}/`, { method: "POST", body: corpo, headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "user-agent": "Claude-User" } });
+    expect(r.status).toBe(200);
+    await appLog.request("/ping");
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatch(new RegExp(`^POST /mcp/${token.slice(0, 4)}… → 200 \\(\\d+ ms\\) Claude-User$`));
+    expect(linhas[0]).not.toContain(token);
+  });
+
   it("anuncia as ferramentas e as instruções", async () => {
     const { token } = await novoNegocio();
     const { cliente } = await conectar(token);
