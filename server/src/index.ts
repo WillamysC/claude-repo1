@@ -29,6 +29,7 @@ if (wa) {
 
 const app = criarApp({
   banco,
+  publicUrl: cfg.PUBLIC_URL,
   whatsapp: wa ? { appSecret: wa.appSecret, verifyToken: wa.verifyToken, phoneNumberId: wa.phoneNumberId } : undefined,
   aoEnfileirar: () => trabalhador?.avisar(),
   log,

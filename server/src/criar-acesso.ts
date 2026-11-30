@@ -24,8 +24,8 @@ try {
   await migrar(banco);
   const { negocioId, token, revogados } = await transacao(banco, async (c) => {
     const negocioId = values.negocio ?? (await criarNegocio(c, positionals[0]!)).id;
-    const revogados = values["revogar-antigos"] ? await revogarAcessos(c, negocioId) : 0;
-    return { negocioId, token: await criarAcesso(c, negocioId, values.descricao), revogados };
+    const revogados = values["revogar-antigos"] ? await revogarAcessos(c, negocioId, "mcp") : 0;
+    return { negocioId, token: await criarAcesso(c, negocioId, { descricao: values.descricao }), revogados };
   });
   console.log(`Negócio: ${negocioId}`);
   if (revogados) console.log(`Links antigos revogados: ${revogados}`);

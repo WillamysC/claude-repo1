@@ -183,4 +183,12 @@ begin
 end $$;
 `,
   },
+  {
+    // Painel: links próprios, só de leitura e com validade. Os links do conector continuam sem validade.
+    nome: "004_link_painel",
+    sql: /* sql */ `
+alter table acesso add column escopo text not null default 'mcp' check (escopo in ('mcp', 'painel'));
+alter table acesso add column expira_em timestamptz;
+`,
+  },
 ];
