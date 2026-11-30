@@ -17,6 +17,9 @@ export interface DepsApp {
 export function criarApp(d: DepsApp) {
   const app = new Hono();
 
+  // Para verificação de saúde e "mantenha acordado": não toca no banco, então não acorda o Neon.
+  app.get("/ping", (c) => c.text("ok"));
+
   app.get("/saude", async (c) => {
     try {
       await d.banco.query("select 1");

@@ -59,7 +59,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 |---|---|
 | Fundação (servidor, banco, testes) | ✅ |
 | Conector MCP com as 15 ferramentas | ✅ (33 testes, incluindo chamadas pelo cliente MCP oficial) |
-| Publicar (Railway/Render + Supabase/Neon) e conectar no Claude dela | ⏳ Próximo: ~1 dia |
+| Publicar (Neon + Render, grátis; guia em `docs/PUBLICAR.md`) e conectar no Claude dela | ⏳ Próximo: ~1 dia |
 | Painel web lendo do servidor (link mágico) | ⏳ ~3 dias |
 | Piloto de 4 semanas | ⏳ |
 | OAuth no lugar do link secreto | Depois do piloto |

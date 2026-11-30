@@ -57,11 +57,12 @@ O link aparece **uma vez só**. Trate como senha: quem tem o link mexe no cadern
 
 ## Publicar
 
-Passo a passo para **Supabase + Railway** em [`../docs/PUBLICAR.md`](../docs/PUBLICAR.md). Em resumo:
+Passo a passo para **Neon (banco) + Render (servidor)**, os dois no plano grátis, em [`../docs/PUBLICAR.md`](../docs/PUBLICAR.md). Em resumo:
 
-- Banco: Supabase, conexão **Session pooler** (IPv4) e o certificado SSL do projeto em `DATABASE_SSL_CA`. As tabelas são criadas na primeira subida, e a API REST automática do Supabase é fechada para elas.
-- Servidor: Railway com Root Directory `/server` e config `/server/railway.json` (verificação de saúde em `/saude`). Variáveis: `DATABASE_URL`, `DATABASE_SSL_CA`, `PUBLIC_URL` e `PORT=3000`.
-- Link do conector: `node dist/criar-acesso.js "Nome do negócio"` dentro do servidor (`railway ssh`), ou `npm run criar-acesso` do seu computador apontando para o banco.
+- Banco: Neon, conexão direta com `sslmode=verify-full`. As tabelas são criadas na primeira subida.
+- Servidor: Render, Web Service com runtime Docker, Root Directory `server`, plano Free, verificação de saúde em **`/ping`** (não toca no banco, para o Neon poder dormir). Variáveis: `DATABASE_URL` e `PUBLIC_URL`.
+- Link do conector: uma consulta no SQL Editor do Neon (está no guia), ou `npm run criar-acesso` do seu computador.
+- Supabase também funciona: use a conexão "Session pooler" e o certificado do projeto em `DATABASE_SSL_CA`.
 
 Para testar do seu computador antes de publicar, um túnel HTTPS serve: `cloudflared tunnel --url http://localhost:3000` (use o endereço que ele mostrar como `PUBLIC_URL`).
 

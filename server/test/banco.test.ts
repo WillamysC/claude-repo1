@@ -163,6 +163,7 @@ describe("webhook de ponta a ponta (fase 0)", () => {
     expect(await ok.text()).toBe("4242");
     expect((await app.request("/webhook?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=1")).status).toBe(403);
     expect((await app.request("/saude")).status).toBe(200);
+    expect(await (await app.request("/ping")).text()).toBe("ok");
   });
 
   it("recusa assinatura inválida sem gravar nada", async () => {
