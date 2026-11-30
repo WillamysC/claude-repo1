@@ -59,7 +59,7 @@ describe("conector MCP", () => {
     const nomes = (await cliente.listTools()).tools.map((t) => t.name).sort();
     expect(nomes).toEqual([
       "buscar_clientes", "cadastrar_cliente", "configurar_negocio", "consultar_cliente", "definir_custo_fixo", "desfazer_ultimo",
-      "gerar_cobranca", "listar_devedores", "listar_produtos", "registrar_pagamento", "registrar_venda", "remover_produto",
+      "gerar_cobranca", "link_painel", "listar_devedores", "listar_produtos", "registrar_pagamento", "registrar_venda", "remover_produto",
       "resumo_do_mes", "salvar_produto", "simular_preco",
     ]);
     const leitura = (await cliente.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);

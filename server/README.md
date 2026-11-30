@@ -8,11 +8,11 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 
 | Parte | Estado |
 |---|---|
-| **Conector MCP** (15 ferramentas) | ✅ Pronto e testado: vendas, pagamentos, desfazer, clientes, catálogo, devedores, cobrança com Pix + link do WhatsApp, lucro do mês e simulação de preço |
+| **Conector MCP** (16 ferramentas) | ✅ Pronto e testado: vendas, pagamentos, desfazer, clientes, catálogo, devedores, cobrança com Pix + link do WhatsApp, lucro do mês e simulação de preço |
 | Livro-razão, Pix copia-e-cola, ponto de equilíbrio | ✅ Prontos e testados |
 | Acesso por link secreto, um por negócio | ✅ Pronto (`npm run criar-acesso`) |
 | Robô no WhatsApp (Cloud API da Meta) | ⏸️ Código mantido, **desligado**. Liga sozinho se as variáveis `WHATSAPP_*` forem preenchidas |
-| Painel web ligado ao servidor | ⏳ Próximo passo |
+| **Painel web** (só leitura) | ✅ Pronto: início, fiado, clientes com extrato, lucro e simulação. Link pedido no chat ("me manda o painel"), vale 30 dias |
 | Login com OAuth (no lugar do link secreto) | ⏳ Depois do piloto |
 
 ## Ferramentas do conector
@@ -31,6 +31,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 | `resumo_do_mes` | "como tá o mês?", "quanto falta pra empatar?" | não |
 | `simular_preco` | "e se eu vender a 3 reais?" | não |
 | `configurar_negocio` | nome, chave Pix, meta de lucro | sim |
+| `link_painel` | "me manda o painel": link do painel visual, só leitura, vale 30 dias | cria o link |
 
 Proteções que não dependem do modelo de IA:
 - **Na dúvida, não grava.** Cliente com nome parecido, duas "Anas", produto sem preço: a ferramenta responde `NADA FOI ANOTADO` com as opções, e o assistente pergunta.
@@ -84,9 +85,10 @@ O código da primeira versão continua em `src/whatsapp/`, `src/fila.ts` e `src/
 
 | Pasta | O quê |
 |---|---|
-| `src/mcp/` | Ferramentas do conector e a rota `/mcp/<token>` (Streamable HTTP, sem sessão) |
+| `src/mcp/` | Rota `/mcp/<token>` (Streamable HTTP, sem sessão), `servidor.ts` e `ferramentas/`, um arquivo por assunto (vendas, clientes, catálogo, lucro, negócio) |
+| `src/painel/`, `painel-web/` | Painel: rotas e API de leitura; a página (HTML, CSS e três scripts, sem build) |
 | `src/acesso.ts`, `src/criar-acesso.ts` | Links de acesso (só o hash fica no banco) |
-| `src/dominio/` | Livro-razão, catálogo e custos fixos, Pix, ponto de equilíbrio, textos |
+| `src/dominio/` | Livro-razão, catálogo e custos fixos, Pix, ponto de equilíbrio, textos, relatórios compartilhados pelo conector e pelo painel |
 | `src/db/` | Conexão e migrações |
 | `src/whatsapp/`, `src/fila.ts`, `src/processar.ts` | Robô do WhatsApp (desligado) |
 | `test/` | Testes: unidade, banco, WhatsApp e MCP (com o cliente oficial do SDK) |

@@ -2,11 +2,14 @@ import { Hono } from "hono";
 import type { Banco } from "./db/banco.js";
 import { enfileirar } from "./fila.js";
 import { montarMcp } from "./mcp/rota.js";
+import { montarPainel } from "./painel/rota.js";
 import { assinaturaValida } from "./whatsapp/assinatura.js";
 import { extrairMensagens } from "./whatsapp/webhook.js";
 
 export interface DepsApp {
   banco: Banco;
+  /** Endereço público (https://...), usado nos links que o conector entrega. */
+  publicUrl?: string;
   /** Robô do WhatsApp; sem isto as rotas /webhook não existem. */
   whatsapp?: { appSecret: string; verifyToken: string; phoneNumberId: string };
   /** Chamado depois de gravar mensagens novas, para o trabalhador acordar na hora. */
@@ -42,7 +45,8 @@ export function criarApp(d: DepsApp) {
     }
   });
 
-  montarMcp(app, d.banco, d.log);
+  montarMcp(app, d.banco, { publicUrl: d.publicUrl, log: d.log });
+  montarPainel(app, d.banco, d.log);
 
   const w = d.whatsapp;
   if (!w) return app;

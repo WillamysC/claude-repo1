@@ -1,0 +1,37 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { transacao, type Banco, type Conexao } from "../db/banco.js";
+import type { Negocio } from "../dominio/livro.js";
+import { registrarCatalogo } from "./ferramentas/catalogo.js";
+import { registrarClientes } from "./ferramentas/clientes.js";
+import type { Contexto } from "./ferramentas/comum.js";
+import { registrarLucro } from "./ferramentas/lucro.js";
+import { registrarNegocio } from "./ferramentas/negocio.js";
+import { registrarVendas } from "./ferramentas/vendas.js";
+
+export const INSTRUCOES = `Você está conectado ao Caderninho, o caderno de vendas e fiado de um pequeno negócio.
+A pessoa que conversa com você é a dona do negócio. Ela fala do jeito dela ("a Ana levou 3 dudu de morango, fiado", "o Josué pagou 20"); você traduz isso em chamadas das ferramentas.
+
+Regras:
+- Os números vêm sempre das ferramentas. Não calcule nem invente saldo, total, preço ou lucro por conta própria.
+- Depois de anotar algo, mostre a confirmação devolvida pela ferramenta, sem mudar valores.
+- Quando a ferramenta disser "NADA FOI ANOTADO", pergunte à pessoa o que falta (qual cliente, qual preço) e chame de novo. Nunca escolha sozinho entre dois clientes parecidos.
+- Só use cliente_novo=true quando a pessoa confirmar que é uma cliente nova.
+- Valores em reais com ponto decimal (2.5 = R$ 2,50). Datas em AAAA-MM-DD; sem data, vale hoje.
+- Uma mensagem pode ter várias operações ("Ana levou 2 e a Bia pagou 10"): faça uma chamada para cada.
+- Se ela errou, use desfazer_ultimo. Nada é apagado: o caderno guarda o estorno.
+- Cobrança: gerar_cobranca devolve o texto pronto, o Pix e um link do WhatsApp. Mostre o texto e o link; quem envia para a cliente é a dona, pelo WhatsApp dela.`;
+
+/**
+ * Monta o servidor MCP de UM negócio, com todas as ferramentas.
+ * As ferramentas ficam em ./ferramentas/, um arquivo por assunto.
+ */
+export function criarServidorMcp(banco: Banco, neg: Negocio, opts: { urlBase?: string } = {}): McpServer {
+  const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: INSTRUCOES });
+  const ctx: Contexto = { s, banco, neg, tx: <T>(fn: (c: Conexao) => Promise<T>) => transacao(banco, fn), urlBase: opts.urlBase };
+  registrarNegocio(ctx);
+  registrarClientes(ctx);
+  registrarVendas(ctx);
+  registrarCatalogo(ctx);
+  registrarLucro(ctx);
+  return s;
+}
