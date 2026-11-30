@@ -45,7 +45,8 @@ describe("painel", () => {
   it("o conector entrega o link do painel com o endereço público e a validade", async () => {
     const { resp } = await negocioComDados();
     expect(resp).toMatch(/^Painel do Sial Gourmet \(vale até \d{2}\/\d{2}\):\nhttps:\/\/caderninho\.exemplo\/painel\/[A-Za-z0-9_-]{32}\n/);
-    expect(resp).toContain("só mostra, não altera nada");
+    expect(resp).toContain("também anotar vendas e pagamentos");
+    expect(resp).toContain("não encaminhe");
   });
 
   it("serve a página com cabeçalhos de proteção, e recusa link errado", async () => {

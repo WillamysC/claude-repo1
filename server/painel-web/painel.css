@@ -102,5 +102,41 @@ label.campo { display: flex; flex-direction: column; gap: 4px; font-size: 0.82re
 .marca.pagamento { background: var(--ok); } .marca.ajuste { background: var(--muted); }
 .aviso { background: var(--alerta-soft); color: var(--alerta); padding: 10px 12px; border-radius: 10px; font-size: 0.85rem; font-weight: 500; }
 .carregando { padding: 40px 0; text-align: center; color: var(--muted); }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg);
+.toast { white-space: pre-line; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg);
   padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 0.88rem; z-index: 20; max-width: calc(100% - 32px); }
+
+/* ---- Anotar: botão flutuante, folhas (dialog) e formulários ---- */
+.fab { position: fixed; z-index: 6; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 12px 18px; font-size: 0.95rem;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent); }
+.btn.prim, button.prim { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+button.perigo { color: var(--perigo); }
+button[disabled] { opacity: 0.6; cursor: wait; }
+.acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acoes .btn, .acoes button { width: 100%; }
+dialog#folha { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 640px; max-height: 92vh; background: var(--surface); color: var(--ink); border-radius: 20px 20px 0 0; }
+dialog#folha::backdrop { background: rgb(8 14 20 / 0.5); }
+@media (min-width: 700px) { dialog#folha { margin: auto; border-radius: 20px; } }
+.folha-in { padding: 18px max(18px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 14px; }
+.folha-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.folha-topo button { border: 0; background: var(--bg); width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+.folha-pe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+select { font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; width: 100%; min-width: 0; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; width: 1px; }
+.seg label { text-align: center; padding: 8px 4px; border-radius: 9px; font-weight: 600; font-size: 0.85rem; cursor: pointer; color: var(--muted); }
+.seg input:checked + label { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { font-weight: 500; }
+.carrinho .linha { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px dashed var(--line); }
+.carrinho .linha:first-child { border-top: 0; }
+.carrinho .avulso { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 6px; grid-column: 1 / -1; }
+.carrinho .linha.av .qtd { grid-column: 2; }
+.qtd { display: inline-flex; align-items: center; gap: 4px; }
+.qtd button { width: 32px; height: 32px; padding: 0; }
+.qtd span { min-width: 24px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.total-venda { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--font-display); font-size: 1.3rem; font-weight: 800; }
+.toast.com-botao { display: flex; align-items: center; gap: 12px; border-radius: 14px; white-space: pre-line; text-align: left; bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  transform: none; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); max-width: 608px; margin: 0 auto; }
+.toast.com-botao button { background: transparent; color: var(--marca); border: 1px solid currentColor; padding: 6px 10px; flex: none; }

@@ -1,7 +1,7 @@
 "use strict";
-// Painel do Caderninho (só leitura). Utilitários: formatação, ícones, chamadas à API e a conta do ponto de equilíbrio.
-// Os três arquivos são scripts comuns carregados em ordem: util.js, telas.js, app.js.
-// Painel do Caderninho: só leitura. Os dados vêm de /api/painel/<token>; anotar continua pelo chat.
+// Painel do Caderninho. Utilitários: formatação, ícones, chamadas à API e a conta do ponto de equilíbrio.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, app.js.
+// Os dados vêm de /api/painel/<token>; o que grava está em acoes.js.
 const TOKEN = location.pathname.split("/").filter(Boolean)[1] || "";
 const API = `/api/painel/${encodeURIComponent(TOKEN)}`;
 const $ = (s) => document.querySelector(s);
