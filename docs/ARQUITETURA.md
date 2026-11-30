@@ -59,8 +59,8 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 |---|---|
 | Fundação (servidor, banco, testes) | ✅ |
 | Conector MCP com as 15 ferramentas | ✅ (33 testes, incluindo chamadas pelo cliente MCP oficial) |
-| Publicar (Neon + Render, grátis; guia em `docs/PUBLICAR.md`) e conectar no Claude dela | ⏳ Próximo: ~1 dia |
-| Painel web lendo do servidor (link mágico) | ⏳ ~3 dias |
+| Publicar (Neon + Render, grátis; guia em `docs/PUBLICAR.md`) e conectar no chat de IA | ✅ No ar e testado no ChatGPT (conta pessoal): cadastro, venda no fiado, pagamento, desfazer, cobrança com Pix, lucro. Contas de empresa bloquearam o conector personalizado no Claude e no ChatGPT |
+| Painel web lendo do servidor (link mágico): primeiro só para ver; anotar pelas telas depois, se fizer falta | ⏳ Próximo: ~2 a 3 dias |
 | Piloto de 4 semanas | ⏳ |
 | OAuth no lugar do link secreto | Depois do piloto |
 
