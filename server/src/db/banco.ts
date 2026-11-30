@@ -7,8 +7,17 @@ pg.types.setTypeParser(20, (v) => Number(v));
 export type Banco = pg.Pool;
 export type Conexao = pg.Pool | pg.PoolClient;
 
-export function criarBanco(url: string): Banco {
-  return new pg.Pool({ connectionString: url, max: 5 });
+/**
+ * Conexão com o Postgres.
+ * Com DATABASE_SSL_CA (o certificado .crt do Supabase, em texto), a conexão é cifrada E o servidor é verificado.
+ * Nesse caso o sslmode da URL é ignorado, porque no driver `pg` ele sobrescreveria o certificado.
+ */
+export function criarBanco(url: string, opts: { ca?: string } = { ca: process.env.DATABASE_SSL_CA }): Banco {
+  const ca = opts.ca?.trim().replace(/\\n/g, "\n");
+  if (!ca) return new pg.Pool({ connectionString: url, max: 5 });
+  const u = new URL(url);
+  for (const p of ["sslmode", "ssl", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) u.searchParams.delete(p);
+  return new pg.Pool({ connectionString: u.toString(), max: 5, ssl: { ca, rejectUnauthorized: true } });
 }
 
 /** Roda `fn` numa transação; desfaz tudo se der erro. */

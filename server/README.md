@@ -57,12 +57,11 @@ O link aparece **uma vez só**. Trate como senha: quem tem o link mexe no cadern
 
 ## Publicar
 
-O Claude e o ChatGPT só se conectam a um servidor público com HTTPS.
+Passo a passo para **Supabase + Railway** em [`../docs/PUBLICAR.md`](../docs/PUBLICAR.md). Em resumo:
 
-1. **Banco:** Postgres gerenciado (Supabase ou Neon têm plano gratuito; as extensões `pg_trgm` e `unaccent` estão disponíveis nos dois).
-2. **Servidor:** qualquer serviço que rode container (Railway, Render, Fly.io) com o `Dockerfile` daqui. Variáveis: `DATABASE_URL` e `PUBLIC_URL` (o endereço público). As tabelas são criadas na primeira subida.
-3. **Link:** rode `npm run criar-acesso -- "Nome do negócio"` apontando para o banco de produção (`DATABASE_URL=... PUBLIC_URL=https://seu-endereco npm run criar-acesso -- "..."`).
-4. Saúde: `GET /saude` responde `{"ok":true}`.
+- Banco: Supabase, conexão **Session pooler** (IPv4) e o certificado SSL do projeto em `DATABASE_SSL_CA`. As tabelas são criadas na primeira subida, e a API REST automática do Supabase é fechada para elas.
+- Servidor: Railway com Root Directory `/server` e config `/server/railway.json` (verificação de saúde em `/saude`). Variáveis: `DATABASE_URL`, `DATABASE_SSL_CA`, `PUBLIC_URL` e `PORT=3000`.
+- Link do conector: `node dist/criar-acesso.js "Nome do negócio"` dentro do servidor (`railway ssh`), ou `npm run criar-acesso` do seu computador apontando para o banco.
 
 Para testar do seu computador antes de publicar, um túnel HTTPS serve: `cloudflared tunnel --url http://localhost:3000` (use o endereço que ele mostrar como `PUBLIC_URL`).
 

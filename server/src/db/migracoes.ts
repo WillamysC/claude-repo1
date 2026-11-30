@@ -144,12 +144,43 @@ alter table lancamento drop constraint lancamento_origem_check;
 alter table lancamento add constraint lancamento_origem_check check (origem in ('whatsapp', 'painel', 'mcp'));
 
 -- unaccent() não é IMMUTABLE e por isso não entra em índice; esta versão fixa o dicionário e pode.
-create function normalizar(t text) returns text language sql immutable parallel safe strict
-  as $$ select lower(public.unaccent('public.unaccent'::regdictionary, t)) $$;
+-- O schema da extensão varia (no Supabase costuma ser "extensions"), então é descoberto aqui.
+do $$
+declare esq text;
+begin
+  select n.nspname into esq from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'unaccent';
+  execute format(
+    'create function public.normalizar(t text) returns text language sql immutable parallel safe strict
+       as $f$ select lower(%1$I.unaccent(%2$L::regdictionary, t)) $f$',
+    esq, esq || '.unaccent');
+end $$;
 
 create unique index produto_nome_unico on produto (negocio_id, normalizar(nome)) where ativo;
 create index cliente_nome_norm_idx on cliente (negocio_id, normalizar(nome));
 create index lancamento_recente_idx on lancamento (negocio_id, criado_em desc);
+`,
+  },
+  {
+    // O Supabase publica o schema public numa API REST (chave "anon"). Nada aqui deve passar por ela:
+    // liga RLS sem políticas (nega tudo a anon/authenticated) e tira as permissões desses papéis.
+    // O servidor conecta como dono das tabelas, que não é afetado pelo RLS.
+    nome: "003_fechar_api_publica",
+    sql: /* sql */ `
+do $$
+declare t text;
+begin
+  foreach t in array array['negocio','cliente','produto','custo_fixo','mensagem','lancamento','pergunta_pendente','acesso','_migracao'] loop
+    execute format('alter table public.%I enable row level security', t);
+  end loop;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on all tables in schema public from anon, authenticated;
+    revoke all on all sequences in schema public from anon, authenticated;
+    revoke execute on all functions in schema public from anon, authenticated;
+    alter default privileges in schema public revoke all on tables from anon, authenticated;
+    alter default privileges in schema public revoke all on sequences from anon, authenticated;
+    alter default privileges in schema public revoke execute on functions from anon, authenticated;
+  end if;
+end $$;
 `,
   },
 ];
