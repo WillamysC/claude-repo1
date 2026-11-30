@@ -15,7 +15,20 @@ export interface DepsApp {
 }
 
 export function criarApp(d: DepsApp) {
-  const app = new Hono();
+  // strict: false aceita os caminhos com ou sem barra no final (alguns clientes MCP acrescentam).
+  const app = new Hono({ strict: false });
+
+  // Uma linha de log por chamada (menos /ping), com o código do link mascarado.
+  // Serve para ver no painel da hospedagem se o Claude/ChatGPT chegou a chamar o servidor.
+  if (d.log)
+    app.use("*", async (c, next) => {
+      const ini = Date.now();
+      await next();
+      if (c.req.path === "/ping") return;
+      const caminho = c.req.path.replace(/^\/mcp\/([^/]{4})[^/]*/, "/mcp/$1…");
+      const quem = (c.req.header("user-agent") ?? "-").slice(0, 60);
+      d.log!(`${c.req.method} ${caminho} → ${c.res.status} (${Date.now() - ini} ms) ${quem}`);
+    });
 
   // Para verificação de saúde e "mantenha acordado": não toca no banco, então não acorda o Neon.
   app.get("/ping", (c) => c.text("ok"));

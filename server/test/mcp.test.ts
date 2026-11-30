@@ -40,6 +40,19 @@ describe("conector MCP", () => {
     await expect(conectar(token)).rejects.toThrow();
   });
 
+  it("aceita o link com barra no final e registra a chamada sem expor o código", async () => {
+    const { token } = await novoNegocio();
+    const linhas: string[] = [];
+    const appLog = criarApp({ banco, log: (m) => linhas.push(m) });
+    const corpo = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+    const r = await appLog.request(`/mcp/${token}/`, { method: "POST", body: corpo, headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "user-agent": "Claude-User" } });
+    expect(r.status).toBe(200);
+    await appLog.request("/ping");
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatch(new RegExp(`^POST /mcp/${token.slice(0, 4)}… → 200 \\(\\d+ ms\\) Claude-User$`));
+    expect(linhas[0]).not.toContain(token);
+  });
+
   it("anuncia as ferramentas e as instruções", async () => {
     const { token } = await novoNegocio();
     const { cliente } = await conectar(token);
@@ -69,6 +82,12 @@ describe("conector MCP", () => {
     // Cliente que não existe: não grava, pergunta.
     let t = await chamar("registrar_venda", { cliente: "Ana Paula", itens: [{ produto: "morango", quantidade: 3 }] });
     expect(t).toMatch(/^NADA FOI ANOTADO\. Não achei cliente "Ana Paula"/);
+    expect(t).toContain("Pergunte se é cliente nova");
+    expect(t).not.toContain("um desses");
+    // Pagamento de quem não está no caderno não sugere "cliente nova".
+    t = await chamar("registrar_pagamento", { cliente: "Josué", valor: 10 });
+    expect(t).toContain("Pagamento só se anota para quem já está no caderno");
+    expect(t).not.toContain("cliente_novo");
     // Confirmado que é nova:
     t = await chamar("registrar_venda", { cliente: "Ana Paula", cliente_novo: true, itens: [{ produto: "morango", quantidade: 3 }] });
     expect(t).toContain("✅ Ana Paula: 3 Dudu de morango, R$ 7,50, fiado.");
