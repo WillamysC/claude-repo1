@@ -1,8 +1,72 @@
-# Caderninho no WhatsApp: plano e system design do protótipo
+# Caderninho: plano e system design do protótipo
 
-> **Novidade:** o robô também responde **"estou tendo lucro?"**. Com o custo de cada produto e as contas fixas do mês, ele calcula a margem de contribuição e o ponto de equilíbrio (seção 10). O painel ganhou a tela **Lucro** com a mesma conta.
->
-> **Mudança de rumo em relação ao `app/index.html`.** A entrada principal deixa de ser um app com formulários. Agora é **um número de WhatsApp** com quem a vendedora conversa do jeito que já conversa hoje ("Ana levou 3 dudu de morango, fiado"). O app web vira o **painel**: um link para ver a lista de quem deve quanto.
+## 0. Mudança de escopo (30/11/2026): entrada pelo chat de IA, cobrança pelo WhatsApp
+
+**Decisão.** A vendedora não conversa mais com um robô num número de WhatsApp. Ela anota as vendas **no chat de IA que já usa (Claude ou ChatGPT)**, que se conecta ao Caderninho por um **conector MCP**. A **cobrança aos clientes dela continua pelo WhatsApp**: o Caderninho monta a mensagem com o Pix e um link `wa.me`, e ela envia do próprio número.
+
+**Por quê.** A API oficial do WhatsApp exige app na Meta, número dedicado, verificação da empresa e tem custo por mensagem fora da janela de 24 h. Bibliotecas não oficiais arriscam o banimento do número. Para validar a hipótese com uma usuária, isso é peso demais.
+
+### O que muda
+
+| | Antes (robô no WhatsApp) | Agora (conector MCP) |
+|---|---|---|
+| Onde ela anota | Conversa com o número do robô | Conversa no Claude ou ChatGPT, com o conector ativado |
+| Quem entende a frase | Nosso servidor chamando a API do Claude | O próprio assistente dela |
+| Áudio | Nós transcrevendo | Ditado do app do Claude ou do ChatGPT |
+| Custo de LLM e de WhatsApp para nós | Por mensagem | **Zero**: só hospedagem |
+| Acesso | Número de telefone | **Link secreto** por negócio (`/mcp/<token>`); OAuth depois |
+| Cobrança | Texto pronto para encaminhar | Igual: texto + Pix com valor + link `wa.me` para a cliente |
+
+### Como fica a arquitetura
+
+```mermaid
+flowchart LR
+  V["Vendedora"] -- "escreve ou dita" --> IA["Claude / ChatGPT<br/>(app ou site)"]
+  IA -- "MCP (HTTPS)<br/>/mcp/&lt;token&gt;" --> S["Servidor Caderninho<br/>(Node + TypeScript)"]
+  S <--> DB[("Postgres<br/>livro-razão")]
+  S -- "texto + Pix + link wa.me" --> IA
+  V -- "toca no link e envia" --> WA["WhatsApp dela"] --> C["Cliente dela"]
+```
+
+- **Servidor sem estado** (`server/src/mcp/`): cada chamada MCP identifica o negócio pelo token do link e roda uma transação no Postgres. Nada em memória, nenhuma fila.
+- **15 ferramentas**: `registrar_venda`, `registrar_pagamento`, `desfazer_ultimo`, `cadastrar_cliente`, `buscar_clientes`, `consultar_cliente`, `listar_devedores`, `gerar_cobranca`, `salvar_produto`, `remover_produto`, `listar_produtos`, `definir_custo_fixo`, `resumo_do_mes`, `simular_preco`, `configurar_negocio`. As de leitura levam a marca `readOnlyHint`, e `desfazer_ultimo`/`remover_produto` levam `destructiveHint`, o que permite ao Claude e ao ChatGPT pedir confirmação antes das escritas.
+- **O núcleo não mudou**: livro-razão só de acréscimo, estorno no lugar de apagar, fiado abatido do mais antigo, Pix copia-e-cola, ponto de equilíbrio (seções 7, 9 e 10 continuam valendo).
+
+### Os princípios da seção 2, adaptados
+
+O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora é do lado dela, fora do nosso controle. Por isso as proteções foram para dentro das ferramentas:
+
+1. **Na dúvida, a ferramenta não grava.** Cliente ambíguo ("Ana" com duas Anas), cliente desconhecido, produto sem preço ou ambíguo: a resposta começa com `NADA FOI ANOTADO` e traz as opções com id. As instruções do conector mandam o assistente perguntar e nunca escolher sozinho.
+2. **Resolução conservadora de nomes.** Grava sozinho só com id, nome igual, apelido igual ou primeiro nome que um único cliente tem. Nome "parecido" volta como pergunta.
+3. **Cliente nova só com confirmação** (`cliente_novo=true`).
+4. **Proteção contra chamada repetida.** O assistente pode repetir uma chamada: a mesma venda (cliente, itens, valores) em menos de 3 minutos é barrada até ela confirmar.
+5. **Números prontos.** Toda resposta traz os valores calculados no servidor, e as instruções pedem para não recalcular. É uma regra de conduta, não uma garantia: o assistente pode reescrever o texto. A confirmação curta e com nome completo ajuda ela a notar erro.
+6. **Isolamento.** O negócio vem do token do link, nunca de um parâmetro; um link não enxerga outro negócio nem pelo id.
+
+### Riscos novos
+
+| Risco | Resposta |
+|---|---|
+| Ela não usa Claude nem ChatGPT, ou o plano dela não permite conector personalizado | Verificar antes do piloto. É o maior risco de adoção desta versão. No Claude, o conector adicionado no site também aparece no app do celular |
+| Abrir o chat e ativar o conector é mais atrito que mandar mensagem no WhatsApp | Medir na semana 1 (métrica "anotou pelo chat" da seção 1). Se não pegar, o robô do WhatsApp volta (código mantido) |
+| O link vaza (print, encaminhado) | Link tratado como senha; revogar e gerar outro é um comando. OAuth substitui o link depois do piloto |
+| O assistente arredonda ou reescreve valores | Instruções do conector + texto de confirmação curto; avaliar nas conversas reais do piloto |
+| Os menus de conector do Claude/ChatGPT mudam | Guia de conexão no `server/README.md`, revisado na hora de instalar |
+
+### Novo cronograma
+
+| Fase | Estado |
+|---|---|
+| Fundação (servidor, banco, testes) | ✅ |
+| Conector MCP com as 15 ferramentas | ✅ (33 testes, incluindo chamadas pelo cliente MCP oficial) |
+| Publicar (Railway/Render + Supabase/Neon) e conectar no Claude dela | ⏳ Próximo: ~1 dia |
+| Painel web lendo do servidor (link mágico) | ⏳ ~3 dias |
+| Piloto de 4 semanas | ⏳ |
+| OAuth no lugar do link secreto | Depois do piloto |
+
+As seções 3 a 6, 8 e 11 abaixo descrevem o **robô do WhatsApp**, que está **adiado**. O código e o passo a passo da Meta ficam em `server/src/whatsapp/` e `docs/WHATSAPP-ROBO.md`.
+
+> **Lucro:** com o custo de cada produto e as contas fixas do mês, o Caderninho calcula a margem de contribuição e o ponto de equilíbrio (seção 10). No conector: `resumo_do_mes` e `simular_preco`.
 
 ---
 
@@ -16,7 +80,7 @@ Critérios de sucesso, medidos depois de 4 semanas de piloto:
 
 | Métrica | Meta |
 |---|---|
-| Vendas a fiado anotadas pelo robô (contra o total real, conferido com ela toda semana) | ≥ 90% |
+| Vendas a fiado anotadas pelo chat de IA (contra o total real, conferido com ela toda semana) | ≥ 90% |
 | Erros silenciosos (registro errado que ela não percebeu na confirmação) | 0 |
 | Correções ("desfaz", "não, era a outra Ana") | < 10% das mensagens |
 | Tempo da mensagem até a confirmação, p95 | < 5 s em texto, < 10 s em áudio |

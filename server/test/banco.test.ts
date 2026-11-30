@@ -16,7 +16,7 @@ const banco = criarBanco(URL_TESTE);
 afterAll(() => banco.end());
 
 beforeEach(async () => {
-  await banco.query("truncate negocio, mensagem cascade");
+  await banco.query("truncate negocio, mensagem, acesso cascade");
 });
 
 const HOJE = "2026-11-21";
@@ -144,7 +144,7 @@ describe("webhook de ponta a ponta (fase 0)", () => {
     const trabalhador = new Trabalhador(banco, criarProcessador({ banco, whatsapp, numerosPermitidos: new Set([DONA]) }), {
       ehTemporario: (e) => !(e instanceof ErroWhatsApp) || e.temporario,
     });
-    const app = criarApp({ banco, appSecret: SEGREDO, verifyToken: "verifica-123", phoneNumberId: "PNID" });
+    const app = criarApp({ banco, whatsapp: { appSecret: SEGREDO, verifyToken: "verifica-123", phoneNumberId: "PNID" } });
     const postar = (corpo: object, assinatura?: string) => {
       const bruto = JSON.stringify(corpo);
       return app.request("/webhook", { method: "POST", body: bruto, headers: { "content-type": "application/json", "x-hub-signature-256": assinatura ?? assinar(bruto, SEGREDO) } });
@@ -226,7 +226,7 @@ describe("webhook de ponta a ponta (fase 0)", () => {
 
   it("o trabalhador em segundo plano responde sozinho quando avisado", async () => {
     const { whatsapp } = montar();
-    const app2 = criarApp({ banco, appSecret: SEGREDO, verifyToken: "v", phoneNumberId: "PNID", aoEnfileirar: () => trabalhador.avisar() });
+    const app2 = criarApp({ banco, whatsapp: { appSecret: SEGREDO, verifyToken: "v", phoneNumberId: "PNID" }, aoEnfileirar: () => trabalhador.avisar() });
     const trabalhador = new Trabalhador(banco, criarProcessador({ banco, whatsapp, numerosPermitidos: new Set([DONA]) }), { intervaloMs: 60_000 });
     trabalhador.iniciar();
     const bruto = JSON.stringify(msg("wamid.bg", DONA, "oi"));

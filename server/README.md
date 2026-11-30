@@ -1,18 +1,43 @@
-# Servidor do Caderninho (robô do WhatsApp)
+# Servidor do Caderninho
 
-Recebe as mensagens da vendedora pela **WhatsApp Cloud API** (oficial da Meta), guarda numa fila no Postgres e responde. O plano completo está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
+O caderno de vendas e fiado, acessado **pelo chat de IA que a pessoa já usa** (Claude ou ChatGPT) por meio de um conector **MCP**. Ela escreve ou dita "a Ana levou 3 dudu de morango, fiado" no chat, o assistente chama as ferramentas do Caderninho e mostra a confirmação. A **cobrança aos clientes continua pelo WhatsApp dela**: o Caderninho monta a mensagem com o Pix e um link que abre a conversa pronta.
+
+O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 
 ## Situação
 
-| Fase | Estado |
+| Parte | Estado |
 |---|---|
-| **0. Fundação** | ✅ Pronta: webhook com assinatura verificada, fila com ordem e novas tentativas, banco com o livro-razão, boas-vindas e eco |
-| Núcleo do livro-razão | ✅ Pronto e testado (compra, pagamento, estorno, saldo, fiado do mais antigo pro mais novo, devedores) |
-| Pix copia-e-cola, ponto de equilíbrio e textos de confirmação | ✅ Prontos e testados, ainda não ligados às mensagens |
-| 1. Entender as mensagens (Claude) | ⏳ Próxima fase |
-| 2. Áudio, cobrança, painel · 2b. Lucro pelo WhatsApp | ⏳ |
+| **Conector MCP** (15 ferramentas) | ✅ Pronto e testado: vendas, pagamentos, desfazer, clientes, catálogo, devedores, cobrança com Pix + link do WhatsApp, lucro do mês e simulação de preço |
+| Livro-razão, Pix copia-e-cola, ponto de equilíbrio | ✅ Prontos e testados |
+| Acesso por link secreto, um por negócio | ✅ Pronto (`npm run criar-acesso`) |
+| Robô no WhatsApp (Cloud API da Meta) | ⏸️ Código mantido, **desligado**. Liga sozinho se as variáveis `WHATSAPP_*` forem preenchidas |
+| Painel web ligado ao servidor | ⏳ Próximo passo |
+| Login com OAuth (no lugar do link secreto) | ⏳ Depois do piloto |
 
-Hoje o robô responde a boas-vindas na primeira mensagem e depois só confirma que recebeu. Tudo fica gravado.
+## Ferramentas do conector
+
+| Ferramenta | Para quê | Grava? |
+|---|---|---|
+| `registrar_venda` | "Ana levou 3 de morango, fiado" / "pagou 2 no pix" | sim |
+| `registrar_pagamento` | "Josué pagou 20" / "acertou" | sim |
+| `desfazer_ultimo` | "errei, desfaz" (vira estorno; nada é apagado) | sim |
+| `cadastrar_cliente` | nome, telefone, apelidos, limite de fiado | sim |
+| `buscar_clientes`, `consultar_cliente` | saldo, o que está em aberto, histórico | não |
+| `listar_devedores` | "quem tá devendo?" | não |
+| `gerar_cobranca` | mensagem pronta + Pix com o valor + link `wa.me` | não |
+| `salvar_produto`, `remover_produto`, `listar_produtos` | catálogo com preço e custo | sim / não |
+| `definir_custo_fixo` | "luz do freezer 90 por mês" | sim |
+| `resumo_do_mes` | "como tá o mês?", "quanto falta pra empatar?" | não |
+| `simular_preco` | "e se eu vender a 3 reais?" | não |
+| `configurar_negocio` | nome, chave Pix, meta de lucro | sim |
+
+Proteções que não dependem do modelo de IA:
+- **Na dúvida, não grava.** Cliente com nome parecido, duas "Anas", produto sem preço: a ferramenta responde `NADA FOI ANOTADO` com as opções, e o assistente pergunta.
+- **Cliente nova só com confirmação** (`cliente_novo=true`).
+- **Venda repetida** (mesma cliente, mesmos itens, menos de 3 minutos) é barrada até a pessoa confirmar. Protege contra o assistente chamar a ferramenta duas vezes.
+- **Os números vêm prontos do servidor** (saldo, totais, lucro). As instruções do conector pedem ao assistente para não recalcular.
+- **Um link só enxerga o próprio negócio.** O negócio vem do link, nunca de um parâmetro.
 
 ## Rodar no seu computador
 
@@ -21,54 +46,52 @@ Precisa de Node 22 e de um Postgres 16 (o `docker-compose.yml` sobe um).
 ```bash
 cd server
 npm install
-docker compose up -d          # Postgres local (ou use um seu e ajuste DATABASE_URL)
-cp .env.example .env          # preencha com os dados da Meta (passo a passo abaixo)
-npm test                      # 28 testes; usa o Postgres local
-npm run dev                   # servidor em http://localhost:3000
+docker compose up -d              # Postgres local
+cp .env.example .env              # ajuste DATABASE_URL e PUBLIC_URL
+npm test                          # 33 testes
+npm run dev                       # http://localhost:3000
+npm run criar-acesso -- "Dudus da Vila"   # cria o negócio e mostra o link do conector
 ```
 
-O servidor cria as tabelas sozinho ao subir. Para fazer só isso: `npm run migrate`.
+O link aparece **uma vez só**. Trate como senha: quem tem o link mexe no caderno. Para trocar (link vazou, celular perdido): `npm run criar-acesso -- --negocio <id> --revogar-antigos`.
 
-Os testes criam um banco `caderninho_teste` a partir de `TEST_DATABASE_URL` (padrão: `postgres://caderninho:caderninho@localhost:5432/caderninho`).
+## Publicar
 
-## Ligar ao WhatsApp (passo a passo na Meta)
+O Claude e o ChatGPT só se conectam a um servidor público com HTTPS.
 
-A Meta muda os nomes das telas com frequência; se algo estiver diferente, a documentação oficial da Cloud API tem o guia "Get Started".
+1. **Banco:** Postgres gerenciado (Supabase ou Neon têm plano gratuito; as extensões `pg_trgm` e `unaccent` estão disponíveis nos dois).
+2. **Servidor:** qualquer serviço que rode container (Railway, Render, Fly.io) com o `Dockerfile` daqui. Variáveis: `DATABASE_URL` e `PUBLIC_URL` (o endereço público). As tabelas são criadas na primeira subida.
+3. **Link:** rode `npm run criar-acesso -- "Nome do negócio"` apontando para o banco de produção (`DATABASE_URL=... PUBLIC_URL=https://seu-endereco npm run criar-acesso -- "..."`).
+4. Saúde: `GET /saude` responde `{"ok":true}`.
 
-1. **Criar o app.** Em [developers.facebook.com](https://developers.facebook.com), crie um app do tipo **Empresa** e adicione o produto **WhatsApp**. A Meta cria uma conta de WhatsApp Business de teste com um **número de teste gratuito**.
-2. **Cadastrar quem vai testar.** Em *WhatsApp → Configuração da API*, adicione o número da sua amiga (e o seu) como destinatários. O número de teste aceita até 5. Cada um recebe um código para confirmar.
-3. **Copiar os dados para o `.env`:**
-   - *ID do número de telefone* → `WHATSAPP_PHONE_NUMBER_ID`
-   - *Token de acesso* → `WHATSAPP_TOKEN`. O token temporário vence em 24 h; para o piloto, gere um **token permanente** com um *usuário do sistema* no Gerenciador de Negócios, com as permissões `whatsapp_business_messaging` e `whatsapp_business_management`.
-   - *Configurações do app → Básico → Chave secreta do app* → `WHATSAPP_APP_SECRET`
-   - Os mesmos números do passo 2 → `NUMEROS_PERMITIDOS` (com 55 e DDD)
-4. **Publicar o servidor** numa URL com HTTPS (veja abaixo). Para testar do seu computador, um túnel como `cloudflared tunnel --url http://localhost:3000` ou `ngrok http 3000` serve.
-5. **Configurar o webhook.** Em *WhatsApp → Configuração*, coloque a URL `https://SEU-ENDERECO/webhook` e, em *Verificar token*, o mesmo texto de `WHATSAPP_VERIFY_TOKEN`. Clique em verificar. Depois, em *Campos do webhook*, assine **messages**.
-6. **Testar.** Do celular cadastrado, mande "oi" para o número de teste. A resposta deve ser a boas-vindas do Caderninho.
+Para testar do seu computador antes de publicar, um túnel HTTPS serve: `cloudflared tunnel --url http://localhost:3000` (use o endereço que ele mostrar como `PUBLIC_URL`).
 
-## Publicar (hospedagem)
+## Conectar no chat de IA
 
-Qualquer serviço que rode um container serve (Fly.io, Railway, Render). O `Dockerfile` já está pronto.
+Os nomes dos menus mudam com frequência e a disponibilidade de conectores personalizados depende do plano de cada serviço. Se algo estiver diferente, procure por "conector personalizado" / "custom connector" na ajuda do serviço.
 
-- Banco: um Postgres gerenciado (Supabase ou Neon têm plano gratuito). As extensões `pg_trgm` e `unaccent` precisam estar disponíveis; nos dois estão.
-- Variáveis de ambiente: as mesmas do `.env.example`, cadastradas como segredos no provedor.
-- Rode **uma instância** só. A fila funciona com mais, mas a ordem das mensagens foi pensada para uma no piloto.
-- Saúde: `GET /saude` responde `{"ok":true}` quando o banco está acessível.
+**Claude (claude.ai ou app):** Configurações → Conectores → Adicionar conector personalizado → cole o link `https://.../mcp/<token>` → Adicionar. Depois, numa conversa, ative o conector "caderninho" no menu de ferramentas. O conector adicionado no site também aparece no app do celular, onde dá para **ditar** em vez de digitar.
 
-## Como funciona por dentro
+**ChatGPT:** os conectores MCP personalizados ficam no **modo desenvolvedor** (Configurações → Apps e conectores → Avançado). Crie um conector com o mesmo link, sem autenticação.
 
-- `POST /webhook` confere a assinatura `X-Hub-Signature-256` sobre o corpo bruto, grava cada mensagem e responde 200 na hora. A Meta reenvia webhooks; o id da mensagem é único no banco, então nada duplica.
-- Um trabalhador no mesmo processo consome a fila: mensagens da mesma pessoa saem em ordem e uma por vez. Erro temporário do WhatsApp (429, 5xx, rede) volta para a fila com espera de 10 s e depois 40 s; na terceira falha fica marcado como `erro` no banco.
-- Números fora de `NUMEROS_PERMITIDOS` são ignorados sem resposta.
-- O livro-razão (`lancamento`) só aceita inserção: o próprio banco recusa `UPDATE` e `DELETE`. Corrigir é estornar. Excluir a conta inteira continua possível (apaga em cascata).
-- Dinheiro é sempre centavos inteiros.
+Na primeira conversa vale pedir: *"Configura meu negócio: nome Dudus da Vila, Pix dudus@email.com, nome Maria Silva, cidade Recife"* e *"cadastra os produtos: dudu de morango 2,50 custa 0,85…"*.
+
+## Robô do WhatsApp (desligado)
+
+O código da primeira versão continua em `src/whatsapp/`, `src/fila.ts` e `src/processar.ts`, com testes. Ele só liga se as quatro variáveis `WHATSAPP_*` do `.env.example` forem preenchidas. Enquanto isso, `/webhook` não existe.
+
+## Como está organizado
 
 | Pasta | O quê |
 |---|---|
-| `src/app.ts` | Rotas HTTP (`/webhook`, `/saude`) |
-| `src/fila.ts` | Fila no Postgres e o trabalhador |
-| `src/processar.ts` | O que fazer com cada mensagem (hoje: boas-vindas e eco) |
-| `src/whatsapp/` | Assinatura, leitura do webhook, envio pela Cloud API |
-| `src/dominio/` | Livro-razão, Pix, ponto de equilíbrio, textos das respostas |
+| `src/mcp/` | Ferramentas do conector e a rota `/mcp/<token>` (Streamable HTTP, sem sessão) |
+| `src/acesso.ts`, `src/criar-acesso.ts` | Links de acesso (só o hash fica no banco) |
+| `src/dominio/` | Livro-razão, catálogo e custos fixos, Pix, ponto de equilíbrio, textos |
 | `src/db/` | Conexão e migrações |
-| `test/` | Testes (unidade e com banco) |
+| `src/whatsapp/`, `src/fila.ts`, `src/processar.ts` | Robô do WhatsApp (desligado) |
+| `test/` | Testes: unidade, banco, WhatsApp e MCP (com o cliente oficial do SDK) |
+
+Decisões que valem para tudo:
+- Dinheiro é sempre centavos inteiros.
+- O livro-razão só aceita inserção: o próprio banco recusa `UPDATE` e `DELETE` em lançamentos. Corrigir é estornar. Excluir a conta inteira continua possível.
+- O custo de cada item é copiado na venda, para o lucro de meses passados não mudar quando o custo muda.

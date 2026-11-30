@@ -85,7 +85,10 @@ export interface NovaCompra {
   forma?: Forma;
   ocorreuEm: string;
   mensagemId?: string;
+  origem?: Origem;
 }
+
+export type Origem = "whatsapp" | "painel" | "mcp";
 
 export async function registrarCompra(c: Conexao, n: NovaCompra): Promise<{ lancamento: Lancamento; saldo: Centavos }> {
   if (!n.itens.length && n.totalInformadoCentavos === undefined) throw new Error("Compra sem itens e sem valor");
@@ -102,23 +105,23 @@ export async function registrarCompra(c: Conexao, n: NovaCompra): Promise<{ lanc
   if (total <= 0) throw new Error("Compra com valor zero");
   if (pago < 0 || pago > total) throw new Error("Valor pago na hora maior que a compra");
   const r = await c.query<Lancamento>(
-    `insert into lancamento (negocio_id, cliente_id, tipo, valor_centavos, total_centavos, pago_na_hora_centavos, itens, forma, ocorreu_em, mensagem_id)
-     values ($1, $2, 'compra', $3, $4, $5, $6, $7, $8, $9) returning ${COLS}`,
-    [n.negocioId, n.clienteId, total - pago, total, pago, JSON.stringify(n.itens), pago > 0 ? n.forma ?? null : null, n.ocorreuEm, n.mensagemId ?? null],
+    `insert into lancamento (negocio_id, cliente_id, tipo, valor_centavos, total_centavos, pago_na_hora_centavos, itens, forma, ocorreu_em, mensagem_id, origem)
+     values ($1, $2, 'compra', $3, $4, $5, $6, $7, $8, $9, $10) returning ${COLS}`,
+    [n.negocioId, n.clienteId, total - pago, total, pago, JSON.stringify(n.itens), pago > 0 ? n.forma ?? null : null, n.ocorreuEm, n.mensagemId ?? null, n.origem ?? "whatsapp"],
   );
   return { lancamento: r.rows[0]!, saldo: await saldo(c, n.clienteId) };
 }
 
 export async function registrarPagamento(
   c: Conexao,
-  n: { negocioId: string; clienteId: string; valorCentavos: Centavos; forma?: Forma; ocorreuEm: string; mensagemId?: string },
+  n: { negocioId: string; clienteId: string; valorCentavos: Centavos; forma?: Forma; ocorreuEm: string; mensagemId?: string; origem?: Origem },
 ): Promise<{ lancamento: Lancamento; saldo: Centavos }> {
   assertCentavos(n.valorCentavos, "valor");
   if (n.valorCentavos <= 0) throw new Error("Pagamento precisa ser maior que zero");
   const r = await c.query<Lancamento>(
-    `insert into lancamento (negocio_id, cliente_id, tipo, valor_centavos, forma, ocorreu_em, mensagem_id)
-     values ($1, $2, 'pagamento', $3, $4, $5, $6) returning ${COLS}`,
-    [n.negocioId, n.clienteId, -n.valorCentavos, n.forma ?? null, n.ocorreuEm, n.mensagemId ?? null],
+    `insert into lancamento (negocio_id, cliente_id, tipo, valor_centavos, forma, ocorreu_em, mensagem_id, origem)
+     values ($1, $2, 'pagamento', $3, $4, $5, $6, $7) returning ${COLS}`,
+    [n.negocioId, n.clienteId, -n.valorCentavos, n.forma ?? null, n.ocorreuEm, n.mensagemId ?? null, n.origem ?? "whatsapp"],
   );
   return { lancamento: r.rows[0]!, saldo: await saldo(c, n.clienteId) };
 }
@@ -127,7 +130,7 @@ export async function registrarPagamento(
 export async function estornarUltimo(
   c: Conexao,
   negocioId: string,
-  opts: { janelaHoras?: number; mensagemId?: string } = {},
+  opts: { janelaHoras?: number; mensagemId?: string; origem?: Origem } = {},
 ): Promise<{ estornado: Lancamento; saldo: Centavos } | null> {
   const r = await c.query<Lancamento>(
     `select ${COLS} from lancamento l
@@ -141,9 +144,9 @@ export async function estornarUltimo(
   const alvo = r.rows[0];
   if (!alvo) return null;
   await c.query(
-    `insert into lancamento (negocio_id, cliente_id, tipo, valor_centavos, ocorreu_em, estorna_id, mensagem_id)
-     values ($1, $2, 'estorno', $3, current_date, $4, $5)`,
-    [negocioId, alvo.cliente_id, -alvo.valor_centavos, alvo.id, opts.mensagemId ?? null],
+    `insert into lancamento (negocio_id, cliente_id, tipo, valor_centavos, ocorreu_em, estorna_id, mensagem_id, origem)
+     values ($1, $2, 'estorno', $3, current_date, $4, $5, $6)`,
+    [negocioId, alvo.cliente_id, -alvo.valor_centavos, alvo.id, opts.mensagemId ?? null, opts.origem ?? "whatsapp"],
   );
   return { estornado: alvo, saldo: await saldo(c, alvo.cliente_id) };
 }

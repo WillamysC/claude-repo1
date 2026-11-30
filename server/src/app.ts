@@ -1,14 +1,14 @@
 import { Hono } from "hono";
 import type { Banco } from "./db/banco.js";
 import { enfileirar } from "./fila.js";
+import { montarMcp } from "./mcp/rota.js";
 import { assinaturaValida } from "./whatsapp/assinatura.js";
 import { extrairMensagens } from "./whatsapp/webhook.js";
 
 export interface DepsApp {
   banco: Banco;
-  appSecret: string;
-  verifyToken: string;
-  phoneNumberId: string;
+  /** Robô do WhatsApp; sem isto as rotas /webhook não existem. */
+  whatsapp?: { appSecret: string; verifyToken: string; phoneNumberId: string };
   /** Chamado depois de gravar mensagens novas, para o trabalhador acordar na hora. */
   aoEnfileirar?: () => void;
   log?: (m: string, e?: unknown) => void;
@@ -26,19 +26,24 @@ export function criarApp(d: DepsApp) {
     }
   });
 
+  montarMcp(app, d.banco, d.log);
+
+  const w = d.whatsapp;
+  if (!w) return app;
+
   // Verificação feita pela Meta quando você cadastra a URL do webhook.
   app.get("/webhook", (c) => {
     const mode = c.req.query("hub.mode");
     const token = c.req.query("hub.verify_token");
     const challenge = c.req.query("hub.challenge");
-    if (mode === "subscribe" && token === d.verifyToken && challenge) return c.text(challenge);
+    if (mode === "subscribe" && token === w.verifyToken && challenge) return c.text(challenge);
     return c.text("token inválido", 403);
   });
 
   // Mensagens: valida a assinatura, grava e responde 200 rápido. O processamento é na fila.
   app.post("/webhook", async (c) => {
     const bruto = Buffer.from(await c.req.arrayBuffer());
-    if (!assinaturaValida(bruto, c.req.header("x-hub-signature-256"), d.appSecret)) {
+    if (!assinaturaValida(bruto, c.req.header("x-hub-signature-256"), w.appSecret)) {
       d.log?.("webhook com assinatura inválida recusado");
       return c.text("assinatura inválida", 401);
     }
@@ -48,7 +53,7 @@ export function criarApp(d: DepsApp) {
     } catch {
       return c.text("json inválido", 400);
     }
-    const msgs = extrairMensagens(json, d.phoneNumberId);
+    const msgs = extrairMensagens(json, w.phoneNumberId);
     try {
       let novas = 0;
       for (const m of msgs) if (await enfileirar(d.banco, m)) novas++;

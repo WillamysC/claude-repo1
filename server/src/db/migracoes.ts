@@ -123,4 +123,33 @@ create table pergunta_pendente (
 );
 `,
   },
+  {
+    // Entrada pelo chat de IA (MCP): o negócio não precisa mais de um número de WhatsApp.
+    nome: "002_mcp",
+    sql: /* sql */ `
+alter table negocio alter column wa_id_dono drop not null;
+
+-- Cada link de conexão é um segredo. Guardamos só o hash; o link aparece uma vez, na criação.
+create table acesso (
+  id             uuid primary key default gen_random_uuid(),
+  negocio_id     uuid not null references negocio(id) on delete cascade,
+  token_hash     text not null unique,
+  descricao      text,
+  criado_em      timestamptz not null default now(),
+  ultimo_uso_em  timestamptz,
+  revogado_em    timestamptz
+);
+
+alter table lancamento drop constraint lancamento_origem_check;
+alter table lancamento add constraint lancamento_origem_check check (origem in ('whatsapp', 'painel', 'mcp'));
+
+-- unaccent() não é IMMUTABLE e por isso não entra em índice; esta versão fixa o dicionário e pode.
+create function normalizar(t text) returns text language sql immutable parallel safe strict
+  as $$ select lower(public.unaccent('public.unaccent'::regdictionary, t)) $$;
+
+create unique index produto_nome_unico on produto (negocio_id, normalizar(nome)) where ativo;
+create index cliente_nome_norm_idx on cliente (negocio_id, normalizar(nome));
+create index lancamento_recente_idx on lancamento (negocio_id, criado_em desc);
+`,
+  },
 ];
