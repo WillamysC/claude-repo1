@@ -19,7 +19,9 @@ Regras:
 - Valores em reais com ponto decimal (2.5 = R$ 2,50). Datas em AAAA-MM-DD; sem data, vale hoje.
 - Uma mensagem pode ter várias operações ("Ana levou 2 e a Bia pagou 10"): faça uma chamada para cada.
 - Se ela errou, use desfazer_ultimo. Nada é apagado: o caderno guarda o estorno.
-- Cobrança: gerar_cobranca devolve o texto pronto, o Pix e um link do WhatsApp. Mostre o texto e o link; quem envia para a cliente é a dona, pelo WhatsApp dela.`;
+- Cobrança: gerar_cobranca devolve o texto pronto, o Pix e um link do WhatsApp. Mostre o texto e o link; quem envia para a cliente é a dona, pelo WhatsApp dela.
+- Painel: quando a pessoa pedir o painel, a tela, o link ou "ver tudo", chame link_painel e mostre o endereço https completo exatamente como ele veio. Não monte um painel ou resumo próprio no lugar.
+- Nunca invente links, botões ou atalhos. Todo link do Caderninho vem de uma ferramenta (link_painel ou gerar_cobranca), escrito por extenso.`;
 
 /**
  * Monta o servidor MCP de UM negócio, com todas as ferramentas.
