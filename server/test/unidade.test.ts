@@ -128,3 +128,15 @@ describe("webhook", () => {
     expect(numeroPermitido("558133334444", new Set(["5581999991234"]))).toBe(false);
   });
 });
+
+describe("resumo do mês (texto)", () => {
+  it("no último dia do mês não divide por zero dias", async () => {
+    const { resumoMes } = await import("../src/dominio/textos.js");
+    const r = resultadoPeriodo([{ qtd: 3, precoCentavos: 250, custoCentavos: 85 }], 14000);
+    const ultimo = resumoMes(r, { mes: "Novembro", diaHoje: 30, diasRestantes: 0, unidade: "unidades", noFiado: 0 });
+    expect(ultimo).toContain("Hoje é o último dia do mês");
+    expect(ultimo).not.toContain("em 0 dias");
+    const meio = resumoMes(r, { mes: "Novembro", diaHoje: 20, diasRestantes: 10, unidade: "unidades", noFiado: 0 });
+    expect(meio).toMatch(/em 10 dias, uns \d+ por dia/);
+  });
+});

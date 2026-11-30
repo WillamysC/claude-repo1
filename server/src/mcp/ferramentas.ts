@@ -46,15 +46,28 @@ const linkWhatsApp = (fone: string | null, texto: string) => `https://wa.me/${fo
 
 const descCliente = (c: Cliente) => `${c.nome}${c.telefone ? ` (tel. ${c.telefone})` : ""} [id: ${c.id}]`;
 
-function explicarCliente(r: Exclude<Resolucao<Cliente>, { tipo: "unico" }>, texto: string, escrita = true): Resposta {
-  const nada = (m: string) => (escrita ? naoAnotado(m) : ok(m));
+/**
+ * Explica por que o cliente não foi resolvido. `para` muda a sugestão:
+ * numa venda, pode ser cliente nova; num pagamento, não (quem é novo não tem o que pagar).
+ */
+function explicarCliente(r: Exclude<Resolucao<Cliente>, { tipo: "unico" }>, texto: string, para: "venda" | "pagamento" | "consulta"): Resposta {
+  const nada = (m: string) => (para === "consulta" ? ok(m) : naoAnotado(m));
   if (r.tipo === "ambiguo")
     return nada(`Tem mais de um cliente que pode ser "${texto}":\n${r.opcoes.map((o, i) => `${i + 1}) ${descCliente(o)}`).join("\n")}\nPergunte qual é e chame de novo usando o id.`);
-  return nada(
-    `Não achei cliente "${texto}".` +
-      (r.parecidos.length ? ` Parecidos:\n${r.parecidos.map((o) => `- ${descCliente(o)}`).join("\n")}\n` : " ") +
-      "Pergunte se é um desses ou se é cliente nova (aí chame de novo com cliente_novo=true).",
-  );
+  const parecidos = r.parecidos.length ? ` Parecidos:\n${r.parecidos.map((o) => `- ${descCliente(o)}`).join("\n")}\n` : " ";
+  const pergunta =
+    para === "venda"
+      ? r.parecidos.length
+        ? "Pergunte se é um desses ou se é cliente nova (aí chame de novo com cliente_novo=true)."
+        : "Pergunte se é cliente nova (aí chame de novo com cliente_novo=true) ou se está anotada com outro nome."
+      : para === "pagamento"
+        ? r.parecidos.length
+          ? "Pergunte se é um desses. Pagamento só se anota para quem já está no caderno."
+          : "Pagamento só se anota para quem já está no caderno. Pergunte se está anotada com outro nome, ou se a compra ainda não foi anotada (aí anote a venda primeiro)."
+        : r.parecidos.length
+          ? "Pergunte se é um desses."
+          : "Pergunte se está anotada com outro nome.";
+  return nada(`Não achei cliente "${texto}".${parecidos}${pergunta}`);
 }
 
 /** Data efetiva: a informada, ou hoje no fuso do negócio. Data no futuro é recusada. */
@@ -204,7 +217,7 @@ export function criarServidorMcp(banco: Banco, neg: Negocio): McpServer {
         const rc = await resolverCliente(c, neg.id, a.cliente);
         if (rc.tipo === "unico") cli = rc.item;
         else if (rc.tipo === "nenhum" && a.cliente_novo) cli = await criarCliente(c, neg.id, a.cliente);
-        else return explicarCliente(rc, a.cliente);
+        else return explicarCliente(rc, a.cliente, "venda");
 
         // Itens
         const itens: ItemCompra[] = [];
@@ -273,7 +286,7 @@ export function criarServidorMcp(banco: Banco, neg: Negocio): McpServer {
       if (!a.valor && !a.quitar_tudo) return nada("Informe o valor pago ou quitar_tudo=true.");
       return tx(async (c) => {
         const rc = await resolverCliente(c, neg.id, a.cliente);
-        if (rc.tipo !== "unico") return explicarCliente(rc, a.cliente);
+        if (rc.tipo !== "unico") return explicarCliente(rc, a.cliente, "pagamento");
         const cli = rc.item;
         const atual = await saldo(c, cli.id);
         const valor = a.quitar_tudo ? atual : reais(a.valor!);
@@ -311,7 +324,7 @@ export function criarServidorMcp(banco: Banco, neg: Negocio): McpServer {
     },
     async ({ cliente }) => {
       const rc = await resolverCliente(banco, neg.id, cliente);
-      if (rc.tipo !== "unico") return explicarCliente(rc, cliente, false);
+      if (rc.tipo !== "unico") return explicarCliente(rc, cliente, "consulta");
       const cli = rc.item;
       const [s0, ab, todos] = await Promise.all([saldo(banco, cli.id), emAberto(banco, cli.id), lancamentosValidos(banco, cli.id)]);
       const dt = (iso: string) => iso.split("-").reverse().join("/");
@@ -366,7 +379,7 @@ export function criarServidorMcp(banco: Banco, neg: Negocio): McpServer {
     },
     async ({ cliente }) => {
       const rc = await resolverCliente(banco, neg.id, cliente);
-      if (rc.tipo !== "unico") return explicarCliente(rc, cliente);
+      if (rc.tipo !== "unico") return explicarCliente(rc, cliente, "consulta");
       const cli = rc.item;
       const s0 = await saldo(banco, cli.id);
       if (s0 <= 0) return ok(`${cli.nome} não deve nada. Nada para cobrar.`);

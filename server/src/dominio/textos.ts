@@ -56,7 +56,13 @@ export function resumoMes(r: ResultadoPeriodo, opts: { mes: string; diaHoje: num
   const pe = `Ponto de equilíbrio: ${brl(r.pontoEquilibrio)}${r.unidadesPE ? ` (≈ ${r.unidadesPE} ${opts.unidade} no mês)` : ""}`;
   const meio =
     r.faltaParaEmpatar && r.faltaParaEmpatar > 0
-      ? `Faltam ${brl(r.faltaParaEmpatar)} pra empatar${r.faltaUnidades ? ` (≈ ${r.faltaUnidades} ${opts.unidade} em ${opts.diasRestantes} dias, uns ${Math.ceil(r.faltaUnidades / Math.max(1, opts.diasRestantes))} por dia)` : ""}.`
+      ? `Faltam ${brl(r.faltaParaEmpatar)} pra empatar${
+          !r.faltaUnidades
+            ? ""
+            : opts.diasRestantes > 0
+              ? ` (≈ ${r.faltaUnidades} ${opts.unidade} em ${opts.diasRestantes} dias, uns ${Math.ceil(r.faltaUnidades / opts.diasRestantes)} por dia)`
+              : ` (≈ ${r.faltaUnidades} ${opts.unidade}). Hoje é o último dia do mês`
+        }.`
       : `Você já passou do empate: lucro estimado de ${brl(r.resultado ?? 0)}. 🎉`;
   const fiado = opts.noFiado > 0 ? `\n⚠️ ${brl(opts.noFiado)} estão no fiado. "cobra a <nome>" ajuda a fechar o mês.` : "";
   return `${cab}\n${pe}\n\n${meio}${fiado}`;

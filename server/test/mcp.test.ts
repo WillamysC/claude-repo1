@@ -82,6 +82,12 @@ describe("conector MCP", () => {
     // Cliente que não existe: não grava, pergunta.
     let t = await chamar("registrar_venda", { cliente: "Ana Paula", itens: [{ produto: "morango", quantidade: 3 }] });
     expect(t).toMatch(/^NADA FOI ANOTADO\. Não achei cliente "Ana Paula"/);
+    expect(t).toContain("Pergunte se é cliente nova");
+    expect(t).not.toContain("um desses");
+    // Pagamento de quem não está no caderno não sugere "cliente nova".
+    t = await chamar("registrar_pagamento", { cliente: "Josué", valor: 10 });
+    expect(t).toContain("Pagamento só se anota para quem já está no caderno");
+    expect(t).not.toContain("cliente_novo");
     // Confirmado que é nova:
     t = await chamar("registrar_venda", { cliente: "Ana Paula", cliente_novo: true, itens: [{ produto: "morango", quantidade: 3 }] });
     expect(t).toContain("✅ Ana Paula: 3 Dudu de morango, R$ 7,50, fiado.");
