@@ -35,7 +35,7 @@ export const Data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use AAAA-MM-DD").op
 export const Forma = z.enum(["pix", "dinheiro", "cartao"]).optional();
 
 
-export const descCliente = (c: Cliente) => `${c.nome}${c.telefone ? ` (tel. ${c.telefone})` : ""} [id: ${c.id}]`;
+export const descCliente = (c: Cliente) => `${c.nome}${c.telefone ? ` (tel. ${c.telefone})` : ""}${c.endereco ? ` · ${c.endereco}` : ""} [id: ${c.id}]`;
 
 /**
  * Explica por que o cliente não foi resolvido. `para` muda a sugestão:

@@ -18,6 +18,9 @@ export interface Negocio {
   meta_lucro_centavos: number | null;
 }
 
+/** Colunas da cliente, na ordem da interface. Use nos selects e returnings para não esquecer campo. */
+export const COLUNAS_CLIENTE = "id, negocio_id, nome, apelidos, telefone, limite_centavos, endereco, observacao";
+
 export interface Cliente {
   id: string;
   negocio_id: string;
@@ -25,6 +28,9 @@ export interface Cliente {
   apelidos: string[];
   telefone: string | null;
   limite_centavos: number | null;
+  /** Vêm quando a consulta usa COLUNAS_CLIENTE (algumas listagens não trazem). */
+  endereco?: string | null;
+  observacao?: string | null;
 }
 
 export interface ItemCompra {
@@ -69,7 +75,7 @@ export async function criarCliente(c: Conexao, negocioId: string, nome: string, 
   const n = nome.trim();
   if (!n) throw new Error("Nome do cliente vazio");
   const r = await c.query<Cliente>(
-    "insert into cliente (negocio_id, nome, apelidos, telefone) values ($1, $2, $3, $4) returning id, negocio_id, nome, apelidos, telefone, limite_centavos",
+    `insert into cliente (negocio_id, nome, apelidos, telefone) values ($1, $2, $3, $4) returning ${COLUNAS_CLIENTE}`,
     [negocioId, n, extra.apelidos ?? [], extra.telefone ?? null],
   );
   return r.rows[0]!;
@@ -195,7 +201,7 @@ export async function emAberto(c: Conexao, clienteId: string): Promise<Aberto[]>
 
 export async function devedores(c: Conexao, negocioId: string): Promise<{ cliente: Cliente; saldo: Centavos }[]> {
   const r = await c.query<Cliente & { saldo: number }>(
-    `select c.id, c.negocio_id, c.nome, c.apelidos, c.telefone, c.limite_centavos, s.saldo_centavos as saldo
+    `select c.id, c.negocio_id, c.nome, c.apelidos, c.telefone, c.limite_centavos, c.endereco, c.observacao, s.saldo_centavos as saldo
        from cliente c join saldo_cliente s on s.cliente_id = c.id
       where c.negocio_id = $1 and s.saldo_centavos > 0
       order by s.saldo_centavos desc`,

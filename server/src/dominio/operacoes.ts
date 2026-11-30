@@ -7,7 +7,7 @@ import type { Conexao } from "../db/banco.js";
 import { hojeEm } from "./catalogo.js";
 import { brl, type Centavos } from "./dinheiro.js";
 import {
-  estornarUltimo, registrarCompra, registrarPagamento, saldo,
+  COLUNAS_CLIENTE, estornarUltimo, registrarCompra, registrarPagamento, saldo,
   type Cliente, type Forma, type ItemCompra, type Lancamento, type Origem,
 } from "./livro.js";
 
@@ -15,7 +15,6 @@ export type Recusa = { ok: false; motivo: "invalida" | "repetida" | "nada_a_faze
 export type Resultado<T> = ({ ok: true } & T) | Recusa;
 const recusa = (motivo: Recusa["motivo"], mensagem: string): Recusa => ({ ok: false, motivo, mensagem });
 
-const COLS_CLIENTE = "id, negocio_id, nome, apelidos, telefone, limite_centavos";
 
 /** Data da operação: a informada (AAAA-MM-DD, não futura) ou hoje no fuso do negócio. */
 export function dataDaOperacao(fuso: string, data?: string): Resultado<{ data: string }> {
@@ -28,7 +27,7 @@ export function dataDaOperacao(fuso: string, data?: string): Resultado<{ data: s
 
 export async function clientePorId(c: Conexao, negocioId: string, id: string): Promise<Cliente | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  return (await c.query<Cliente>(`select ${COLS_CLIENTE} from cliente where id = $1 and negocio_id = $2 and not arquivado`, [id, negocioId])).rows[0] ?? null;
+  return (await c.query<Cliente>(`select ${COLUNAS_CLIENTE} from cliente where id = $1 and negocio_id = $2 and not arquivado`, [id, negocioId])).rows[0] ?? null;
 }
 
 export interface PedidoVenda {
@@ -98,6 +97,6 @@ export async function anotarPagamento(
 export async function desfazerUltimo(c: Conexao, negocioId: string, origem: Origem): Promise<Resultado<{ estornado: Lancamento; saldo: Centavos; cliente: Cliente }>> {
   const r = await estornarUltimo(c, negocioId, { origem });
   if (!r) return recusa("nada_a_fazer", "Não há registro das últimas 24 horas para desfazer.");
-  const cliente = (await c.query<Cliente>(`select ${COLS_CLIENTE} from cliente where id = $1`, [r.estornado.cliente_id])).rows[0]!;
+  const cliente = (await c.query<Cliente>(`select ${COLUNAS_CLIENTE} from cliente where id = $1`, [r.estornado.cliente_id])).rows[0]!;
   return { ok: true, estornado: r.estornado, saldo: r.saldo, cliente };
 }

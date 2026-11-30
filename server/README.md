@@ -12,7 +12,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 | Livro-razão, Pix copia-e-cola, ponto de equilíbrio | ✅ Prontos e testados |
 | Acesso por link secreto, um por negócio | ✅ Pronto (`npm run criar-acesso`) |
 | Robô no WhatsApp (Cloud API da Meta) | ⏸️ Código mantido, **desligado**. Liga sozinho se as variáveis `WHATSAPP_*` forem preenchidas |
-| **Painel web** | ✅ Pronto: início, fiado, clientes com extrato, lucro e simulação; **anota** vendas (catálogo ou avulso, fiado, pago ou parte), pagamentos, desfazer e clientes. Link pedido no chat ("me manda o painel"), vale 30 dias |
+| **Painel web** | ✅ Pronto: início, fiado, clientes com extrato, lucro e simulação; **anota** vendas (catálogo ou avulso, fiado, pago ou parte), pagamentos, desfazer e clientes (com endereço e observação). Vender fica no centro da barra, como no app. Link pedido no chat ("me manda o painel"), vale 30 dias |
 | Login com OAuth (no lugar do link secreto) | ⏳ Depois do piloto |
 
 ## Ferramentas do conector
@@ -22,7 +22,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 | `registrar_venda` | "Ana levou 3 de morango, fiado" / "pagou 2 no pix" | sim |
 | `registrar_pagamento` | "Josué pagou 20" / "acertou" | sim |
 | `desfazer_ultimo` | "errei, desfaz" (vira estorno; nada é apagado) | sim |
-| `cadastrar_cliente` | nome, telefone, apelidos, limite de fiado | sim |
+| `cadastrar_cliente` | nome, telefone, endereço, observação, apelidos, limite de fiado | sim |
 | `buscar_clientes`, `consultar_cliente` | saldo, o que está em aberto, histórico | não |
 | `listar_devedores` | "quem tá devendo?" | não |
 | `gerar_cobranca` | mensagem pronta + Pix com o valor + link `wa.me` | não |
@@ -86,7 +86,7 @@ O código da primeira versão continua em `src/whatsapp/`, `src/fila.ts` e `src/
 | Pasta | O quê |
 |---|---|
 | `src/mcp/` | Rota `/mcp/<token>` (Streamable HTTP, sem sessão), `servidor.ts` e `ferramentas/`, um arquivo por assunto (vendas, clientes, catálogo, lucro, negócio) |
-| `src/painel/`, `painel-web/` | Painel: `rota.ts` (página e leitura), `escrita.ts` (vendas, pagamentos, desfazer, clientes), `comum.ts`; a página em HTML, CSS e quatro scripts, sem build |
+| `src/painel/`, `painel-web/` | Painel: `rota.ts` (página e leitura), `escrita.ts` + `escrita/` (vendas e pagamentos, clientes, validações), `comum.ts`; a página em HTML, CSS e quatro scripts, sem build |
 | `src/acesso.ts`, `src/criar-acesso.ts` | Links de acesso (só o hash fica no banco) |
 | `src/dominio/` | Livro-razão, catálogo e custos fixos, Pix, ponto de equilíbrio, textos; `relatorios.ts` (leitura) e `operacoes.ts` (regras de escrita), compartilhados pelo conector e pelo painel |
 | `src/db/` | Conexão e migrações |

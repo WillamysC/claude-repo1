@@ -4,8 +4,11 @@
 function rota() { const h = location.hash.replace(/^#\/?/, ""); const [tela, id] = h.split("/"); return { tela: tela || "inicio", id }; }
 
 function renderAbas(atual) {
-  const ab = [["inicio", "Início"], ["fiado", "Fiado"], ["clientes", "Clientes"], ["lucro", "Lucro"]];
-  $("#abas").innerHTML = ab.map(([k, r]) => `<a href="#${k}" ${atual === k || (atual === "cliente" && k === "clientes") ? 'aria-current="page"' : ""}>${ICONES[k]}${r}</a>`).join("");
+  // Mesma barra do app: Vender no centro, em destaque.
+  const ab = [["inicio", "Início"], ["clientes", "Clientes"], ["vender", "Vender"], ["fiado", "Fiado"], ["lucro", "Lucro"]];
+  $("#abas").innerHTML = ab.map(([k, r]) => k === "vender"
+    ? `<button type="button" class="vender" data-act="nova-venda"><span class="bola">${ICONES.vender}</span>${r}</button>`
+    : `<a href="#${k}" ${atual === k || (atual === "cliente" && k === "clientes") ? 'aria-current="page"' : ""}>${ICONES[k]}${r}</a>`).join("");
 }
 
 function cabecalho(titulo, sub) {
@@ -66,7 +69,7 @@ function listaClientes() {
   const l = dados.clientes.filter((c) => !q || c.nome.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q) || (c.telefone || "").includes(q.replace(/\D/g, "") || "§"));
   if (!l.length) return `<p class="vazio">${dados.clientes.length ? "Ninguém encontrado." : "Nenhum cliente ainda. As clientes aparecem aqui quando você anota uma venda no chat."}</p>`;
   return l.map((c) => `<a class="item" href="#cliente/${esc(c.id)}"><div class="avatar">${esc(iniciais(c.nome))}</div>
-    <div class="grow"><p>${esc(c.nome)}</p><p class="small muted">${esc(fone(c.telefone)) || "sem telefone"}${c.ultimaCompra ? ` · comprou ${quando(c.ultimaCompra, dados.hoje)}` : ""}</p></div>
+    <div class="grow"><p>${esc(c.nome)}</p><p class="small muted">${esc(fone(c.telefone)) || "sem telefone"}${c.endereco ? " · " + esc(c.endereco) : ""}${c.ultimaCompra ? ` · comprou ${quando(c.ultimaCompra, dados.hoje)}` : ""}</p></div>
     ${c.saldo > 0 ? `<span class="chip fiado num">${brl(c.saldo)}</span>` : c.saldo < 0 ? `<span class="chip ok num">crédito ${brl(-c.saldo)}</span>` : ""}</a>`).join("");
 }
 
@@ -89,7 +92,8 @@ function telaCliente() {
   return `<header class="top"><a class="link" href="#clientes">‹ Clientes</a><div class="row" style="gap:6px"><button class="mini" data-act="editar-cliente">Editar</button><button class="mini" data-act="atualizar">Atualizar</button></div></header>
   <section class="card">
     <div class="row"><div class="avatar" style="width:52px;height:52px;font-size:1.1rem">${esc(iniciais(c.nome))}</div>
-      <div class="grow"><h1 style="font-size:1.4rem">${esc(c.nome)}</h1><p class="small muted">${esc(fone(c.telefone)) || "sem telefone cadastrado"}</p></div></div>
+      <div class="grow"><h1 style="font-size:1.4rem">${esc(c.nome)}</h1><p class="small muted">${esc(fone(c.telefone)) || "sem telefone cadastrado"}${c.endereco ? " · " + esc(c.endereco) : ""}</p></div></div>
+    ${c.observacao ? `<p class="nota">📝 ${esc(c.observacao)}</p>` : ""}
     <div><span class="eyebrow">${e.saldo > 0 ? "Deve" : e.saldo < 0 ? "Tem crédito" : "Saldo"}</span><div class="saldo-grande ${e.saldo > 0 ? "deve" : ""}">${brl(Math.abs(e.saldo))}</div>
       <p class="small muted">${c.limite ? `limite de fiado ${brl(c.limite)}` : "sem limite de fiado"}${c.limite && e.saldo > c.limite ? ' · <span class="chip perigo">passou do limite</span>' : ""}</p></div>
     <div class="acoes"><button class="prim" data-act="nova-venda">Nova venda</button>${e.saldo > 0 ? '<button data-act="receber">Receber pagamento</button>' : ""}</div>
@@ -161,5 +165,4 @@ function erro(e) {
     <p>${vencido ? 'Peça um link novo no chat: <b>"me manda o painel do Caderninho"</b>.' : esc(e.message)}</p>
     ${vencido ? "" : '<button data-act="atualizar">Tentar de novo</button>'}</section>`;
   $("#abas").innerHTML = "";
-  $("#fab").hidden = true;
 }

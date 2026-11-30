@@ -3,7 +3,7 @@ import type { Hono } from "hono";
 import { negocioPorToken } from "../acesso.js";
 import type { Banco } from "../db/banco.js";
 import { hojeEm, listarProdutos } from "../dominio/catalogo.js";
-import { devedores, emAberto, lancamentosValidos, saldo, type Cliente } from "../dominio/livro.js";
+import { COLUNAS_CLIENTE, devedores, emAberto, lancamentosValidos, saldo, type Cliente } from "../dominio/livro.js";
 import { calcularMes, montarCobranca } from "../dominio/relatorios.js";
 import { CABECALHOS_SEGUROS, criarComNegocio, uuidRe } from "./comum.js";
 import { montarEscrita } from "./escrita.js";
@@ -59,7 +59,7 @@ export function montarPainel(app: Hono, banco: Banco, log?: (m: string, e?: unkn
         calcularMes(banco, neg),
         devedores(banco, neg.id),
         banco.query<Cliente & { saldo: number; ultima_compra: string | null }>(
-          `select c.id, c.nome, c.telefone, s.saldo_centavos as saldo,
+          `select c.id, c.nome, c.telefone, c.endereco, s.saldo_centavos as saldo,
                   (select to_char(max(l.ocorreu_em), 'YYYY-MM-DD') from lancamento l
                     where l.cliente_id = c.id and l.tipo = 'compra'
                       and not exists (select 1 from lancamento e where e.estorna_id = l.id)) as ultima_compra
@@ -94,7 +94,7 @@ export function montarPainel(app: Hono, banco: Banco, log?: (m: string, e?: unkn
           contasFixas: mes!.fixos.map((f) => ({ nome: f.nome, valor: f.valor_centavos })),
         },
         fiado: { total: fiado.reduce((t, d) => t + d.saldo, 0), devedores: fiado },
-        clientes: clientes.rows.map((x) => ({ id: x.id, nome: x.nome, telefone: x.telefone, saldo: x.saldo, ultimaCompra: x.ultima_compra })),
+        clientes: clientes.rows.map((x) => ({ id: x.id, nome: x.nome, telefone: x.telefone, endereco: x.endereco ?? null, saldo: x.saldo, ultimaCompra: x.ultima_compra })),
         produtos: produtos.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco_centavos, custo: p.custo_centavos })),
       });
     }),
@@ -106,12 +106,12 @@ export function montarPainel(app: Hono, banco: Banco, log?: (m: string, e?: unkn
       const id = c.req.param("id") ?? "";
       if (!uuidRe.test(id)) return c.json({ erro: "Cliente não encontrado" }, 404);
       const cli = (
-        await banco.query<Cliente>("select id, negocio_id, nome, apelidos, telefone, limite_centavos from cliente where id = $1 and negocio_id = $2", [id, neg.id])
+        await banco.query<Cliente>(`select ${COLUNAS_CLIENTE} from cliente where id = $1 and negocio_id = $2`, [id, neg.id])
       ).rows[0];
       if (!cli) return c.json({ erro: "Cliente não encontrado" }, 404);
       const [s, abertos, lancs, cob] = await Promise.all([saldo(banco, cli.id), emAberto(banco, cli.id), lancamentosValidos(banco, cli.id), montarCobranca(banco, neg, cli)]);
       return c.json({
-        cliente: { id: cli.id, nome: cli.nome, telefone: cli.telefone, apelidos: cli.apelidos, limite: cli.limite_centavos },
+        cliente: { id: cli.id, nome: cli.nome, telefone: cli.telefone, apelidos: cli.apelidos, limite: cli.limite_centavos, endereco: cli.endereco ?? null, observacao: cli.observacao ?? null },
         saldo: s,
         abertos: abertos.map((a) => ({ data: a.lancamento.ocorreu_em, itens: a.lancamento.itens ?? [], resta: a.restaCentavos })),
         historico: lancs

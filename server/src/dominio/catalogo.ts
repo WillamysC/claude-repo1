@@ -1,6 +1,6 @@
 import type { Conexao } from "../db/banco.js";
 import { assertCentavos, type Centavos } from "./dinheiro.js";
-import type { Cliente } from "./livro.js";
+import { COLUNAS_CLIENTE, type Cliente } from "./livro.js";
 
 export interface Produto {
   id: string;
@@ -128,7 +128,7 @@ const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  */
 export async function resolverCliente(c: Conexao, negocioId: string, texto: string): Promise<Resolucao<Cliente>> {
   const t = texto.trim();
-  const cols = "id, negocio_id, nome, apelidos, telefone, limite_centavos";
+  const cols = COLUNAS_CLIENTE;
   if (uuidRe.test(t)) {
     const r = (await c.query<Cliente>(`select ${cols} from cliente where negocio_id = $1 and id = $2 and not arquivado`, [negocioId, t])).rows[0];
     return r ? { tipo: "unico", item: r, como: "id" } : { tipo: "nenhum", parecidos: [] };
