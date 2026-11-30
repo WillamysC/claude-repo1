@@ -184,4 +184,15 @@ describe("conector MCP", () => {
     expect(await chamar("registrar_venda", { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: 2 }], pago_agora: 10 })).toMatch(/maior que a venda/);
     expect((await banco.query("select count(*)::int as n from lancamento")).rows[0].n).toBe(0);
   });
+
+  it("venda recusada não deixa cliente nova cadastrada", async () => {
+    const { token } = await novoNegocio();
+    const { chamar } = await conectar(token);
+    await chamar("salvar_produto", { nome: "Dudu", preco: 2 });
+    let t = await chamar("registrar_venda", { cliente: "Zeca", cliente_novo: true, itens: [{ produto: "açaí", quantidade: 1 }] });
+    expect(t).toMatch(/^NADA FOI ANOTADO\. "açaí" não está no catálogo/);
+    t = await chamar("registrar_venda", { cliente: "Zeca", cliente_novo: true, itens: [{ produto: "Dudu", quantidade: 1 }], pago_agora: 50 });
+    expect(t).toMatch(/maior que a venda/);
+    expect((await banco.query("select count(*)::int as n from cliente")).rows[0].n).toBe(0);
+  });
 });
