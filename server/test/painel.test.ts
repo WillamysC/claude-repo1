@@ -87,7 +87,10 @@ describe("painel", () => {
     expect(decodeURIComponent(ana.cobranca.link)).toContain("Total em aberto: *R$ 11,00*");
     expect(ana.cobranca.texto).toContain("540511.00"); // Pix com o valor
     expect(d.clientes.map((c: any) => c.nome)).toEqual(["Ana Paula", "Bia"]);
-    expect(d.produtos).toEqual([{ nome: "Bolo de pote", preco: 800, custo: 300 }, { nome: "Brigadeiro", preco: 250, custo: null }]);
+    expect(d.produtos).toEqual([
+      { id: expect.any(String), nome: "Bolo de pote", preco: 800, custo: 300 },
+      { id: expect.any(String), nome: "Brigadeiro", preco: 250, custo: null },
+    ]);
     // O resumo do conector diz o mesmo ponto de equilíbrio.
     const resumo = await chamar("resumo_do_mes");
     expect(resumo).toContain(`Ponto de equilíbrio: ${(d.mes.pontoEquilibrio / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ")}`);

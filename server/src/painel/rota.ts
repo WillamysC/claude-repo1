@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
-import type { Context, Hono } from "hono";
+import type { Hono } from "hono";
 import { negocioPorToken } from "../acesso.js";
 import type { Banco } from "../db/banco.js";
 import { hojeEm, listarProdutos } from "../dominio/catalogo.js";
-import { devedores, emAberto, lancamentosValidos, saldo, type Cliente, type Negocio } from "../dominio/livro.js";
+import { devedores, emAberto, lancamentosValidos, saldo, type Cliente } from "../dominio/livro.js";
 import { calcularMes, montarCobranca } from "../dominio/relatorios.js";
+import { CABECALHOS_SEGUROS, criarComNegocio, uuidRe } from "./comum.js";
+import { montarEscrita } from "./escrita.js";
 
 /**
- * Painel visual, só de leitura:
+ * Painel visual (leitura). As rotas que gravam ficam em ./escrita.ts.
  *   GET /painel/<token>                    a página (HTML; CSS e JS em /painel-web/, sem build)
  *   GET /api/painel/<token>                resumo: mês, fiado, clientes, produtos
  *   GET /api/painel/<token>/clientes/<id>  extrato de um cliente
@@ -23,12 +25,6 @@ const ESTATICOS = new Map(
     .map((f) => [f, { corpo: readFileSync(new URL(f, PASTA), "utf8"), tipo: f.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8" }]),
 );
 
-const CABECALHOS_SEGUROS: Record<string, string> = {
-  "Cache-Control": "no-store",
-  "Referrer-Policy": "no-referrer", // o token está no caminho: não vazar para sites abertos a partir do painel
-  "X-Robots-Tag": "noindex, nofollow",
-  "X-Content-Type-Options": "nosniff",
-};
 const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
   "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -37,21 +33,10 @@ const PAGINA_INVALIDA = `<!doctype html><html lang="pt-BR"><head><meta charset="
 <title>Caderninho</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:32px 20px;background:#F3F5F4;color:#15202A}@media(prefers-color-scheme:dark){body{background:#0F1519;color:#E7EDF0}}main{max-width:420px;margin:0 auto}</style></head>
 <body><main><h1>Link vencido ou inválido</h1><p>Peça um link novo no chat: <b>"me manda o painel do Caderninho"</b>.</p></main></body></html>`;
 
-const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const dias = (de: string, ate: string) => Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000);
 
 export function montarPainel(app: Hono, banco: Banco, log?: (m: string, e?: unknown) => void): void {
-  const comNegocio = (fn: (c: Context, neg: Negocio) => Promise<Response>) => async (c: Context) => {
-    for (const [k, v] of Object.entries(CABECALHOS_SEGUROS)) c.header(k, v);
-    try {
-      const neg = await negocioPorToken(banco, c.req.param("token") ?? "", "painel");
-      if (!neg) return c.json({ erro: "Link vencido ou inválido. Peça um novo no chat." }, 401);
-      return await fn(c, neg);
-    } catch (e) {
-      log?.("erro no painel", e);
-      return c.json({ erro: "Erro no servidor. Tente de novo em instantes." }, 500);
-    }
-  };
+  const comNegocio = criarComNegocio(banco, log);
 
   app.get("/painel-web/:arquivo", (c) => {
     const f = ESTATICOS.get(c.req.param("arquivo"));
@@ -110,7 +95,7 @@ export function montarPainel(app: Hono, banco: Banco, log?: (m: string, e?: unkn
         },
         fiado: { total: fiado.reduce((t, d) => t + d.saldo, 0), devedores: fiado },
         clientes: clientes.rows.map((x) => ({ id: x.id, nome: x.nome, telefone: x.telefone, saldo: x.saldo, ultimaCompra: x.ultima_compra })),
-        produtos: produtos.map((p) => ({ nome: p.nome, preco: p.preco_centavos, custo: p.custo_centavos })),
+        produtos: produtos.map((p) => ({ id: p.id, nome: p.nome, preco: p.preco_centavos, custo: p.custo_centavos })),
       });
     }),
   );
@@ -138,4 +123,6 @@ export function montarPainel(app: Hono, banco: Banco, log?: (m: string, e?: unkn
       });
     }),
   );
+
+  montarEscrita(app, banco, comNegocio);
 }
