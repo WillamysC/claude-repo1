@@ -5,6 +5,7 @@ import { registrarUso, resultadoFerramenta } from "../uso.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
 import type { Contexto } from "./ferramentas/comum.js";
+import { registrarLote } from "./ferramentas/lote.js";
 import { registrarLucro } from "./ferramentas/lucro.js";
 import { registrarNegocio } from "./ferramentas/negocio.js";
 import { registrarVendas } from "./ferramentas/vendas.js";
@@ -49,5 +50,6 @@ export function criarServidorMcp(banco: Banco, neg: Negocio, opts: { urlBase?: s
   registrarVendas(ctx);
   registrarCatalogo(ctx);
   registrarLucro(ctx);
+  registrarLote(ctx);
   return s;
 }

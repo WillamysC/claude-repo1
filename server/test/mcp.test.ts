@@ -58,9 +58,9 @@ describe("conector MCP", () => {
     const { cliente } = await conectar(token);
     const nomes = (await cliente.listTools()).tools.map((t) => t.name).sort();
     expect(nomes).toEqual([
-      "buscar_clientes", "cadastrar_cliente", "configurar_negocio", "consultar_cliente", "definir_custo_fixo", "desfazer_ultimo",
+      "buscar_clientes", "cadastrar_cliente", "cadastrar_clientes_em_lote", "configurar_negocio", "consultar_cliente", "definir_custo_fixo", "desfazer_ultimo",
       "gerar_cobranca", "link_painel", "listar_devedores", "listar_produtos", "registrar_pagamento", "registrar_venda", "remover_produto",
-      "resumo_do_mes", "salvar_produto", "simular_preco",
+      "resumo_do_mes", "salvar_produto", "salvar_produtos_em_lote", "simular_preco",
     ]);
     const leitura = (await cliente.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
     expect(leitura).toContain("listar_devedores");
@@ -186,6 +186,31 @@ describe("conector MCP", () => {
     expect(r.isError).toBe(true);
     expect(await chamar("registrar_venda", { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: 2 }], pago_agora: 10 })).toMatch(/maior que a venda/);
     expect((await banco.query("select count(*)::int as n from lancamento")).rows[0].n).toBe(0);
+  });
+
+  it("cadastro em lote: clientes e produtos de uma vez", async () => {
+    const { token } = await novoNegocio();
+    const { chamar } = await conectar(token);
+    await chamar("cadastrar_cliente", { nome: "Ana Paula" });
+    const t = await chamar("cadastrar_clientes_em_lote", {
+      clientes: [
+        { nome: "Bia", telefone: "81 98888-1111", endereco: "Rua 7" },
+        { nome: "ana paula" },
+        { nome: "Carla", telefone: "123", observacao: "Paga sexta" },
+        { nome: "BIA" },
+      ],
+    });
+    expect(t).toBe(
+      '✅ 2 cliente(s) cadastrada(s): Bia, Carla.\nJá estavam no caderno (puladas): ana paula, BIA.\nTelefone não reconhecido, cadastradas sem telefone: Carla ("123").',
+    );
+    const r = await banco.query("select nome, telefone, endereco, observacao from cliente order by nome");
+    expect(r.rows).toEqual([
+      { nome: "Ana Paula", telefone: null, endereco: null, observacao: null },
+      { nome: "Bia", telefone: "5581988881111", endereco: "Rua 7", observacao: null },
+      { nome: "Carla", telefone: null, endereco: null, observacao: "Paga sexta" },
+    ]);
+    const p = await chamar("salvar_produtos_em_lote", { produtos: [{ nome: "Bolo", preco: 8, custo: 3 }, { nome: "Torta", preco: 9 }, { nome: "bolo", preco: 8.5 }] });
+    expect(p).toBe("✅ 3 produto(s):\n- novo: Bolo · R$ 8,00 · custo R$ 3,00\n- novo: Torta · R$ 9,00\n- atualizado: Bolo · R$ 8,50 · custo R$ 3,00");
   });
 
   it("venda recusada não deixa cliente nova cadastrada", async () => {
