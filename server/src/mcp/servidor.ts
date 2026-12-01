@@ -1,9 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { transacao, type Banco, type Conexao } from "../db/banco.js";
 import type { Negocio } from "../dominio/livro.js";
+import { registrarUso, resultadoFerramenta } from "../uso.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
 import type { Contexto } from "./ferramentas/comum.js";
+import { registrarLote } from "./ferramentas/lote.js";
 import { registrarLucro } from "./ferramentas/lucro.js";
 import { registrarNegocio } from "./ferramentas/negocio.js";
 import { registrarVendas } from "./ferramentas/vendas.js";
@@ -29,11 +31,25 @@ Regras:
  */
 export function criarServidorMcp(banco: Banco, neg: Negocio, opts: { urlBase?: string } = {}): McpServer {
   const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: INSTRUCOES });
+  // Cada ferramenta registra o uso (nome e resultado, sem conteúdo) ao terminar.
+  const registrar = s.registerTool.bind(s) as (nome: string, config: unknown, cb: (...a: unknown[]) => Promise<unknown>) => unknown;
+  (s as unknown as { registerTool: typeof registrar }).registerTool = (nome, config, cb) =>
+    registrar(nome, config, async (...args: unknown[]) => {
+      try {
+        const r = await cb(...args);
+        await registrarUso(banco, neg.id, "mcp", nome, resultadoFerramenta(r));
+        return r;
+      } catch (e) {
+        await registrarUso(banco, neg.id, "mcp", nome, "erro");
+        throw e;
+      }
+    });
   const ctx: Contexto = { s, banco, neg, tx: <T>(fn: (c: Conexao) => Promise<T>) => transacao(banco, fn), urlBase: opts.urlBase };
   registrarNegocio(ctx);
   registrarClientes(ctx);
   registrarVendas(ctx);
   registrarCatalogo(ctx);
   registrarLucro(ctx);
+  registrarLote(ctx);
   return s;
 }
