@@ -58,12 +58,13 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Fase | Estado |
 |---|---|
 | Fundação (servidor, banco, testes) | ✅ |
-| Conector MCP com as 16 ferramentas | ✅ (testado com o cliente MCP oficial e com o Claude de verdade; 48 testes no servidor) |
+| Conector MCP com as 18 ferramentas | ✅ (testado com o cliente MCP oficial e com o Claude de verdade; 48 testes no servidor) |
 | Publicar (Neon + Render, grátis; guia em `docs/PUBLICAR.md`) e conectar no chat de IA | ✅ No ar e testado no ChatGPT (conta pessoal): cadastro, venda no fiado, pagamento, desfazer, cobrança com Pix, lucro. Contas de empresa bloquearam o conector personalizado no Claude e no ChatGPT |
 | Painel web lendo do servidor: início, fiado, extrato, lucro | ✅ No ar. Link pedido no chat (`link_painel`), vale 30 dias |
 | Anotar pelo painel: vendas (catálogo ou avulso; fiado, pago ou parte), pagamentos, desfazer, cadastrar e editar clientes | ✅ No ar |
-| Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ Pronto e testado; entra no ar com o merge na `main` |
-| Piloto de 4 semanas | ⏳ |
+| Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
+| Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
+| Piloto de 4 semanas | ⏳ Próximo: seguir `docs/PILOTO.md` |
 | OAuth no lugar do link secreto | Depois do piloto |
 
 As seções 3 a 6, 8 e 11 abaixo descrevem o **robô do WhatsApp**, que está **adiado**. O código e o passo a passo da Meta ficam em `server/src/whatsapp/` e `docs/WHATSAPP-ROBO.md`.

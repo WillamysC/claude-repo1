@@ -1,9 +1,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { transacao, type Banco, type Conexao } from "../db/banco.js";
 import type { Negocio } from "../dominio/negocio.js";
+import { medirUso, resultadoFerramenta, type AlvoDoUso } from "../uso.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
 import type { Contexto } from "./ferramentas/comum.js";
+import { registrarLote } from "./ferramentas/lote.js";
 import { registrarLucro } from "./ferramentas/lucro.js";
 import { registrarNegocio } from "./ferramentas/negocio.js";
 import { registrarVendas } from "./ferramentas/vendas.js";
@@ -23,6 +25,20 @@ Regras:
 - Painel: quando a pessoa pedir o painel, a tela, o link ou "ver tudo", chame link_painel e mostre o endereço https completo exatamente como ele veio. Não monte um painel ou resumo próprio no lugar.
 - Nunca invente links, botões ou atalhos. Todo link do Caderninho vem de uma ferramenta (link_painel ou gerar_cobranca), escrito por extenso.`;
 
+type RegistrarFerramenta = (nome: string, config: unknown, cb: (...a: unknown[]) => Promise<unknown>) => unknown;
+
+/**
+ * Cada ferramenta registra o uso (nome e resultado, sem conteúdo) ao terminar.
+ * Troca o registerTool do servidor por um que embrulha o callback: assim nenhuma ferramenta
+ * precisa lembrar de medir. Os casts são o preço de embrulhar um método genérico do SDK.
+ */
+function medirFerramentas(s: McpServer, alvo: AlvoDoUso): void {
+  const original = s.registerTool.bind(s) as RegistrarFerramenta;
+  const medido: RegistrarFerramenta = (nome, config, cb) =>
+    original(nome, config, (...args: unknown[]) => medirUso(alvo, nome, () => cb(...args), resultadoFerramenta));
+  (s as unknown as { registerTool: RegistrarFerramenta }).registerTool = medido;
+}
+
 /**
  * Monta o servidor MCP de UM negócio, com todas as ferramentas.
  * As ferramentas ficam em ./ferramentas/, um arquivo por assunto.
@@ -31,11 +47,13 @@ Regras:
  */
 export function criarServidorMcp(banco: Banco, neg: Negocio, opts: { urlBase?: string } = {}): McpServer {
   const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: INSTRUCOES });
+  medirFerramentas(s, { banco, negocioId: neg.id, canal: "mcp" });
   const ctx: Contexto = { s, banco, neg, tx: <T>(fn: (c: Conexao) => Promise<T>) => transacao(banco, fn), urlBase: opts.urlBase };
   registrarNegocio(ctx);
   registrarClientes(ctx);
   registrarVendas(ctx);
   registrarCatalogo(ctx);
   registrarLucro(ctx);
+  registrarLote(ctx);
   return s;
 }

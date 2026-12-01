@@ -5,14 +5,22 @@ import { brl } from "../../dominio/dinheiro.js";
 import { centavosOpcionais, type Contexto, naoAnotado, Reais, type Resposta, responderTexto } from "./comum.js";
 
 /**
+ * " · custo R$ 0,85", ou vazio sem custo.
+ *
+ *   textoCusto(dudu) // " · custo R$ 0,85"
+ */
+export function textoCusto(p: Produto): string {
+  return p.custo_centavos == null ? "" : ` · custo ${brl(p.custo_centavos)}`;
+}
+
+/**
  * "custo R$ 0,85 · margem R$ 1,65 por unidade (66%)", ou vazio sem custo.
  *
  *   textoCustoEMargem(dudu) // " · custo R$ 0,85 · margem R$ 1,65 por unidade (66%)"
  */
 export function textoCustoEMargem(p: Produto): string {
-  if (p.custo_centavos == null) return "";
-  const margem = p.preco_centavos > 0 ? ` · margem ${brl(p.preco_centavos - p.custo_centavos)} por unidade (${margemPct(p)}%)` : "";
-  return ` · custo ${brl(p.custo_centavos)}${margem}`;
+  if (p.custo_centavos == null || p.preco_centavos <= 0) return textoCusto(p);
+  return `${textoCusto(p)} · margem ${brl(p.preco_centavos - p.custo_centavos)} por unidade (${margemPct(p)}%)`;
 }
 
 /**

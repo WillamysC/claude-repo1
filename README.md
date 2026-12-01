@@ -8,3 +8,4 @@ O atendimento continua no WhatsApp. O Caderninho guarda quem é cliente, o que c
 - **Ideia, funcionamento do fiado e próximos passos:** [`docs/PRODUTO.md`](docs/PRODUTO.md)
 - **Conector MCP para Claude e ChatGPT (TypeScript):** [`server/`](server/README.md). A vendedora anota as vendas no chat de IA; a cobrança aos clientes sai pelo WhatsApp dela.
 - **Plano e system design:** [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) (a seção 0 explica a mudança de escopo).
+- **Piloto (roteiro, métricas e backup):** [`docs/PILOTO.md`](docs/PILOTO.md)

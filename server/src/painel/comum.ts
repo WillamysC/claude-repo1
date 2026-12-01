@@ -3,6 +3,7 @@ import { negocioPorToken } from "../acesso.js";
 import type { Banco } from "../db/banco.js";
 import type { Negocio } from "../dominio/negocio.js";
 import type { Log } from "../log.js";
+import { medirUso, resultadoHttp } from "../uso.js";
 
 /** Cabeçalhos de toda resposta do painel. O token está no caminho: nada de cache, nada de referer. */
 export const CABECALHOS_SEGUROS: Readonly<Record<string, string>> = {
@@ -26,8 +27,17 @@ export function aplicarCabecalhosSeguros(c: Context): void {
 }
 
 /**
+ * Ação para o registro de uso: método + rota sem o token.
+ *
+ *   acaoDoPainel(c) // "POST /vendas", "GET /clientes/:id", "GET /" (resumo)
+ */
+export function acaoDoPainel(c: Context): string {
+  return `${c.req.method} ${c.req.routePath.replace(/^\/api\/painel\/:token/, "") || "/"}`;
+}
+
+/**
  * Envolve uma rota da API do painel: põe os cabeçalhos, confere o link (escopo "painel", não vencido)
- * e transforma erro inesperado em 500 com mensagem simples.
+ * registra o uso (sem conteúdo) e transforma erro inesperado em 500 com mensagem simples.
  *
  *   const comNegocio = criarComNegocio(banco, log);
  *   app.get("/api/painel/:token", comNegocio(async (c, neg) => c.json(await montarResumo(banco, neg))));
@@ -38,7 +48,13 @@ export function criarComNegocio(banco: Banco, log?: Log): ComNegocio {
     try {
       const neg = await negocioPorToken(banco, c.req.param("token") ?? "", "painel");
       if (!neg) return c.json({ erro: "Link vencido ou inválido. Peça um novo no chat." }, 401);
-      return await fn(c, neg);
+      const alvo = { banco, negocioId: neg.id, canal: "painel" as const };
+      return await medirUso(
+        alvo,
+        acaoDoPainel(c),
+        () => fn(c, neg),
+        (r) => resultadoHttp(r.status),
+      );
     } catch (e) {
       log?.("erro no painel", { erro: e, caminho: c.req.path.replace(/\/api\/painel\/[^/]+/, "/api/painel/…") });
       return c.json({ erro: "Erro no servidor. Tente de novo em instantes." }, 500);

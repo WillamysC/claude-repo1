@@ -8,7 +8,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 
 | Parte                                              | Estado                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Conector MCP** (16 ferramentas)                  | ✅ Pronto e testado: vendas, pagamentos, desfazer, clientes, catálogo, devedores, cobrança com Pix + link do WhatsApp, lucro do mês e simulação de preço                                                                                                                                          |
+| **Conector MCP** (18 ferramentas)                  | ✅ Pronto e testado: vendas, pagamentos, desfazer, clientes, catálogo, devedores, cobrança com Pix + link do WhatsApp, lucro do mês e simulação de preço                                                                                                                                          |
 | Livro-razão, Pix copia-e-cola, ponto de equilíbrio | ✅ Prontos e testados                                                                                                                                                                                                                                                                             |
 | Acesso por link secreto, um por negócio            | ✅ Pronto (`npm run criar-acesso`)                                                                                                                                                                                                                                                                |
 | Robô no WhatsApp (Cloud API da Meta)               | ⏸️ Código mantido, **desligado**. Liga sozinho se as variáveis `WHATSAPP_*` forem preenchidas                                                                                                                                                                                                     |
@@ -17,21 +17,22 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 
 ## Ferramentas do conector
 
-| Ferramenta                                             | Para quê                                                              | Grava?      |
-| ------------------------------------------------------ | --------------------------------------------------------------------- | ----------- |
-| `registrar_venda`                                      | "Ana levou 3 de morango, fiado" / "pagou 2 no pix"                    | sim         |
-| `registrar_pagamento`                                  | "Josué pagou 20" / "acertou"                                          | sim         |
-| `desfazer_ultimo`                                      | "errei, desfaz" (vira estorno; nada é apagado)                        | sim         |
-| `cadastrar_cliente`                                    | nome, telefone, endereço, observação, apelidos, limite de fiado       | sim         |
-| `buscar_clientes`, `consultar_cliente`                 | saldo, o que está em aberto, histórico                                | não         |
-| `listar_devedores`                                     | "quem tá devendo?"                                                    | não         |
-| `gerar_cobranca`                                       | mensagem pronta + Pix com o valor + link `wa.me`                      | não         |
-| `salvar_produto`, `remover_produto`, `listar_produtos` | catálogo com preço e custo                                            | sim / não   |
-| `definir_custo_fixo`                                   | "luz do freezer 90 por mês"                                           | sim         |
-| `resumo_do_mes`                                        | "como tá o mês?", "quanto falta pra empatar?"                         | não         |
-| `simular_preco`                                        | "e se eu vender a 3 reais?"                                           | não         |
-| `configurar_negocio`                                   | nome, chave Pix, meta de lucro                                        | sim         |
-| `link_painel`                                          | "me manda o painel": link do painel visual (vê e anota), vale 30 dias | cria o link |
+| Ferramenta                                              | Para quê                                                              | Grava?      |
+| ------------------------------------------------------- | --------------------------------------------------------------------- | ----------- |
+| `registrar_venda`                                       | "Ana levou 3 de morango, fiado" / "pagou 2 no pix"                    | sim         |
+| `registrar_pagamento`                                   | "Josué pagou 20" / "acertou"                                          | sim         |
+| `desfazer_ultimo`                                       | "errei, desfaz" (vira estorno; nada é apagado)                        | sim         |
+| `cadastrar_cliente`                                     | nome, telefone, endereço, observação, apelidos, limite de fiado       | sim         |
+| `buscar_clientes`, `consultar_cliente`                  | saldo, o que está em aberto, histórico                                | não         |
+| `listar_devedores`                                      | "quem tá devendo?"                                                    | não         |
+| `gerar_cobranca`                                        | mensagem pronta + Pix com o valor + link `wa.me`                      | não         |
+| `salvar_produto`, `remover_produto`, `listar_produtos`  | catálogo com preço e custo                                            | sim / não   |
+| `definir_custo_fixo`                                    | "luz do freezer 90 por mês"                                           | sim         |
+| `resumo_do_mes`                                         | "como tá o mês?", "quanto falta pra empatar?"                         | não         |
+| `simular_preco`                                         | "e se eu vender a 3 reais?"                                           | não         |
+| `configurar_negocio`                                    | nome, chave Pix, meta de lucro                                        | sim         |
+| `cadastrar_clientes_em_lote`, `salvar_produtos_em_lote` | passar o caderno de papel de uma vez (até 100 clientes, 50 produtos)  | sim         |
+| `link_painel`                                           | "me manda o painel": link do painel visual (vê e anota), vale 30 dias | cria o link |
 
 Proteções que não dependem do modelo de IA:
 
