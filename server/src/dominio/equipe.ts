@@ -20,6 +20,8 @@ export interface MembroDaEquipe {
   usuario: Usuario;
   papel: Papel;
   desde: Date;
+  /** Último uso de qualquer link da pessoa neste negócio (marcado de 5 em 5 minutos). */
+  ultimoUso: Date | null;
 }
 
 /** Dados de quem entra na equipe; tudo opcional até haver login (fase 6d). */
@@ -97,13 +99,15 @@ export async function donoPrincipal(c: Conexao, negocioId: string): Promise<Usua
  *   const equipe = await listarEquipe(banco, neg.id);
  */
 export async function listarEquipe(c: Conexao, negocioId: string): Promise<MembroDaEquipe[]> {
-  const r = await c.query<Usuario & { papel: Papel; desde: Date }>(
-    `select ${COLUNAS_USUARIO}, m.papel, m.criado_em as desde from membro m join usuario u on u.id = m.usuario_id
+  const r = await c.query<Usuario & { papel: Papel; desde: Date; ultimo_uso: Date | null }>(
+    `select ${COLUNAS_USUARIO}, m.papel, m.criado_em as desde,
+            (select max(a.ultimo_uso_em) from acesso a where a.negocio_id = m.negocio_id and a.usuario_id = u.id) as ultimo_uso
+       from membro m join usuario u on u.id = m.usuario_id
       where m.negocio_id = $1 and m.removido_em is null
       order by m.papel = 'dono' desc, m.criado_em`,
     [negocioId],
   );
-  return r.rows.map(({ papel, desde, ...usuario }) => ({ usuario, papel, desde }));
+  return r.rows.map(({ papel, desde, ultimo_uso, ...usuario }) => ({ usuario, papel, desde, ultimoUso: ultimo_uso }));
 }
 
 /**
@@ -133,4 +137,28 @@ export async function removerMembro(c: Conexao, negocioId: string, usuarioId: st
     usuarioId,
   ]);
   return (r.rowCount ?? 0) > 0;
+}
+
+/**
+ * Pessoa nova entrando na equipe: cria a pessoa e a liga ao negócio, numa chamada só.
+ *
+ *   const bia = await entrarNaEquipe(t, neg.id, { nome: "Bia" }, "membro", sessao.usuarioId);
+ */
+export async function entrarNaEquipe(c: Conexao, negocioId: string, p: NovaPessoa, papel: Papel, convidadoPor: string): Promise<Usuario> {
+  const u = await criarUsuario(c, p);
+  await adicionarMembro(c, negocioId, u.id, papel, convidadoPor);
+  return u;
+}
+
+/**
+ * Nome de cada pessoa que já esteve na equipe (inclusive quem saiu), para mostrar quem anotou cada lançamento.
+ *
+ *   const nomes = await nomesDaEquipe(banco, neg.id); nomes.get(l.autor_id) // "Bia"
+ */
+export async function nomesDaEquipe(c: Conexao, negocioId: string): Promise<Map<string, string>> {
+  const r = await c.query<{ id: string; nome: string | null }>(
+    "select distinct u.id, u.nome from membro m join usuario u on u.id = m.usuario_id where m.negocio_id = $1",
+    [negocioId],
+  );
+  return new Map(r.rows.map((x) => [x.id, x.nome ?? "dona"]));
 }

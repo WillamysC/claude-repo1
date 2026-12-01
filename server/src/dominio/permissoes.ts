@@ -5,7 +5,8 @@ import type { Papel } from "./equipe.js";
  * Margem, custos e lucro são só da dona: decisão da fase 6 (docs/ARQUITETURA.md, "Equipe e admin").
  */
 export type Acao =
-  | "anotar" // vendas, pagamentos, desfazer
+  | "anotar" // vendas, pagamentos, desfazer o que a própria pessoa anotou
+  | "desfazer_dos_outros" // desfazer o último lançamento de qualquer pessoa da equipe
   | "ver_clientes" // buscar, consultar, devedores, cobrança
   | "cadastrar_clientes"
   | "editar_catalogo" // preço e custo dos produtos

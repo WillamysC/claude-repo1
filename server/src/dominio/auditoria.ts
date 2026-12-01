@@ -4,7 +4,7 @@ import type { Conexao } from "../db/banco.js";
  * Auditoria do console do admin: quem fez o quê, em qual negócio e quando.
  * O detalhe é curto e nunca leva segredo (link, token) nem dado de cliente.
  */
-export type AcaoAdmin = "criar_negocio" | "mudar_situacao" | "novos_links_dona";
+export type AcaoAdmin = "criar_negocio" | "mudar_situacao" | "novos_links_dona" | "liberar_equipe";
 
 export interface RegistroAuditoria {
   usuarioId: string;

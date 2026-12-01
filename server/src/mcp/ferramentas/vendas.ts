@@ -6,6 +6,7 @@ import { dataBR, hojeEm } from "../../dominio/datas.js";
 import { brl, centavosDeReais } from "../../dominio/dinheiro.js";
 import type { ItemCompra } from "../../dominio/livro.js";
 import type { Negocio } from "../../dominio/negocio.js";
+import { pode } from "../../dominio/permissoes.js";
 import { anotarPagamento, anotarVenda, desfazerUltimo, Recusou, type VendaAnotada } from "../../dominio/operacoes.js";
 import type { Resolucao } from "../../dominio/resolucao.js";
 import { confirmacaoCompra, confirmacaoEstorno, confirmacaoPagamento, semRodape } from "../../dominio/textos.js";
@@ -95,7 +96,7 @@ export function textoVendaAnotada(cli: Cliente, r: VendaAnotada, o: { nova: bool
 }
 
 /** A venda inteira numa transação: qualquer recusa desfaz também a cliente nova. */
-async function venderNaTransacao(c: Conexao, neg: Negocio, a: PedidoVendaChat, data: string): Promise<Resposta> {
+async function venderNaTransacao(c: Conexao, neg: Negocio, a: PedidoVendaChat, data: string, autorId: string): Promise<Resposta> {
   const quem = await clienteDaVenda(c, neg.id, a);
   if ("content" in quem) return quem;
   const itens = await itensDaVenda(c, neg.id, a.itens);
@@ -108,6 +109,7 @@ async function venderNaTransacao(c: Conexao, neg: Negocio, a: PedidoVendaChat, d
     data,
     confirmarRepeticao: a.confirmar_repeticao,
     origem: "mcp",
+    autorId,
   });
   if (!r.ok) {
     // A cliente nova não pode ficar cadastrada se a venda não foi gravada: a transação desfaz tudo.
@@ -124,7 +126,7 @@ export function registrarVendas(ctx: Contexto): void {
   registrarDesfazerUltimo(ctx);
 }
 
-function registrarRegistrarVenda({ s, neg, tx }: Contexto): void {
+function registrarRegistrarVenda({ s, neg, usuarioId, tx }: Contexto): void {
   s.registerTool(
     "registrar_venda",
     {
@@ -138,7 +140,7 @@ function registrarRegistrarVenda({ s, neg, tx }: Contexto): void {
       const data = dataOu(neg, a.data);
       if (typeof data !== "string") return data;
       try {
-        return await tx((c) => venderNaTransacao(c, neg, a, data));
+        return await tx((c) => venderNaTransacao(c, neg, a, data, usuarioId));
       } catch (e) {
         if (e instanceof Recusou) return naoAnotado(e.message);
         throw e;
@@ -156,7 +158,7 @@ const EntradaPagamento = {
 };
 type PedidoPagamentoChat = z.infer<z.ZodObject<typeof EntradaPagamento>>;
 
-async function pagarNaTransacao(c: Conexao, negocioId: string, a: PedidoPagamentoChat, data: string): Promise<Resposta> {
+async function pagarNaTransacao(c: Conexao, negocioId: string, a: PedidoPagamentoChat, data: string, autorId: string): Promise<Resposta> {
   const rc = await resolverCliente(c, negocioId, a.cliente);
   if (rc.tipo !== "unico") return explicarCliente(rc, a.cliente, "pagamento");
   const pedido = {
@@ -166,13 +168,14 @@ async function pagarNaTransacao(c: Conexao, negocioId: string, a: PedidoPagament
     forma: a.forma_pagamento,
     data,
     origem: "mcp" as const,
+    autorId,
   };
   const r = await anotarPagamento(c, negocioId, pedido);
   if (!r.ok) return naoAnotado(r.mensagem);
   return responderTexto(semRodape(confirmacaoPagamento(rc.item, r.valor, r.saldo)) + DICA_DESFAZER);
 }
 
-function registrarRegistrarPagamento({ s, neg, tx }: Contexto): void {
+function registrarRegistrarPagamento({ s, neg, usuarioId, tx }: Contexto): void {
   s.registerTool(
     "registrar_pagamento",
     {
@@ -185,12 +188,12 @@ function registrarRegistrarPagamento({ s, neg, tx }: Contexto): void {
       const data = dataOu(neg, a.data);
       if (typeof data !== "string") return data;
       if (!a.valor && !a.quitar_tudo) return naoAnotado("Informe o valor pago ou quitar_tudo=true.");
-      return tx((c) => pagarNaTransacao(c, neg.id, a, data));
+      return tx((c) => pagarNaTransacao(c, neg.id, a, data, usuarioId));
     },
   );
 }
 
-function registrarDesfazerUltimo({ s, neg, tx }: Contexto): void {
+function registrarDesfazerUltimo({ s, neg, usuarioId, papel, tx }: Contexto): void {
   s.registerTool(
     "desfazer_ultimo",
     {
@@ -202,7 +205,8 @@ function registrarDesfazerUltimo({ s, neg, tx }: Contexto): void {
     },
     async (): Promise<Resposta> =>
       tx(async (c) => {
-        const r = await desfazerUltimo(c, neg.id, "mcp");
+        const quem = { autorId: usuarioId, podeDesfazerDosOutros: pode(papel, "desfazer_dos_outros") };
+        const r = await desfazerUltimo(c, neg.id, "mcp", quem);
         if (!r.ok) return naoAnotado(r.mensagem);
         return responderTexto(confirmacaoEstorno(r.cliente, r.estornado, r.saldo));
       }),

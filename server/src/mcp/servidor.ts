@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { transacao, type Banco, type Conexao } from "../db/banco.js";
 import type { Sessao } from "../acesso.js";
+import type { Papel } from "../dominio/equipe.js";
 import { medirUso, resultadoFerramenta, type AlvoDoUso } from "../uso.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
@@ -11,8 +12,8 @@ import { registrarNegocio } from "./ferramentas/negocio.js";
 import { registrarVendas } from "./ferramentas/vendas.js";
 import { restringirFerramentas, type RegistrarFerramenta } from "./permissoes.js";
 
-export const INSTRUCOES = `Você está conectado ao Caderninho, o caderno de vendas e fiado de um pequeno negócio.
-A pessoa que conversa com você é a dona do negócio. Ela fala do jeito dela ("a Ana levou 3 dudu de morango, fiado", "o Josué pagou 20"); você traduz isso em chamadas das ferramentas.
+export const INSTRUCOES_BASE = `Você está conectado ao Caderninho, o caderno de vendas e fiado de um pequeno negócio.
+QUEM_CONVERSA Ela fala do jeito dela ("a Ana levou 3 dudu de morango, fiado", "o Josué pagou 20"); você traduz isso em chamadas das ferramentas.
 
 Regras:
 - Os números vêm sempre das ferramentas. Não calcule nem invente saldo, total, preço ou lucro por conta própria.
@@ -22,9 +23,25 @@ Regras:
 - Valores em reais com ponto decimal (2.5 = R$ 2,50). Datas em AAAA-MM-DD; sem data, vale hoje.
 - Uma mensagem pode ter várias operações ("Ana levou 2 e a Bia pagou 10"): faça uma chamada para cada.
 - Se ela errou, use desfazer_ultimo. Nada é apagado: o caderno guarda o estorno.
-- Cobrança: gerar_cobranca devolve o texto pronto, o Pix e um link do WhatsApp. Mostre o texto e o link; quem envia para a cliente é a dona, pelo WhatsApp dela.
+- Cobrança: gerar_cobranca devolve o texto pronto, o Pix e um link do WhatsApp. Mostre o texto e o link; quem envia para a cliente é a pessoa, pelo WhatsApp dela.
 - Painel: quando a pessoa pedir o painel, a tela, o link ou "ver tudo", chame link_painel e mostre o endereço https completo exatamente como ele veio. Não monte um painel ou resumo próprio no lugar.
 - Nunca invente links, botões ou atalhos. Todo link do Caderninho vem de uma ferramenta (link_painel ou gerar_cobranca), escrito por extenso.`;
+
+const QUEM_CONVERSA: Readonly<Record<Papel, string>> = {
+  dono: "A pessoa que conversa com você é a dona do negócio.",
+  membro:
+    "A pessoa que conversa com você faz parte da equipe do negócio, mas não é a dona. Ela anota vendas e pagamentos, consulta clientes e gera cobranças. " +
+    "Lucro, custos, catálogo e configurações são só da dona: se ela pedir, explique que só a dona tem acesso. Ela só desfaz o que ela mesma anotou.",
+};
+
+/**
+ * Instruções do conector para o papel de quem está no link.
+ *
+ *   instrucoesPara("membro") // começa com "Você está conectado ao Caderninho" e explica o que a equipe não vê
+ */
+export function instrucoesPara(papel: Papel): string {
+  return INSTRUCOES_BASE.replace("QUEM_CONVERSA", QUEM_CONVERSA[papel]);
+}
 
 /**
  * Cada ferramenta registra o uso (nome e resultado, sem conteúdo) ao terminar.
@@ -45,12 +62,12 @@ function medirFerramentas(s: McpServer, alvo: AlvoDoUso): void {
  *   const servidor = criarServidorMcp(banco, sessao, { urlBase: "https://caderninho.exemplo" });
  */
 export function criarServidorMcp(banco: Banco, sessao: Sessao, opts: { urlBase?: string } = {}): McpServer {
-  const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: INSTRUCOES });
+  const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: instrucoesPara(sessao.papel) });
   const neg = sessao.negocio;
   medirFerramentas(s, { banco, negocioId: neg.id, canal: "mcp" });
   restringirFerramentas(s, sessao.papel);
   const tx = <T>(fn: (c: Conexao) => Promise<T>): Promise<T> => transacao(banco, fn);
-  const ctx: Contexto = { s, banco, neg, usuarioId: sessao.usuarioId, tx, urlBase: opts.urlBase };
+  const ctx: Contexto = { s, banco, neg, usuarioId: sessao.usuarioId, papel: sessao.papel, tx, urlBase: opts.urlBase };
   registrarNegocio(ctx);
   registrarClientes(ctx);
   registrarVendas(ctx);

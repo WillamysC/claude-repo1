@@ -65,7 +65,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
 | Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
 | Piloto de 4 semanas (fase 5) | ⏳ Próximo: seguir `docs/PILOTO.md` |
-| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c e 6d a seguir |
+| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c ✅ equipe no painel · 6d (OAuth) a seguir |
 
 ### 0.1 Mudança de escopo (01/12/2026): equipe por negócio e admin da plataforma
 
@@ -89,7 +89,9 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 - Todo link (`acesso.usuario_id`) é de uma pessoa. Ele vale enquanto ela for membro ativo, não estiver desativada e o negócio estiver `ativo` (`sessaoPorToken` em `src/acesso.ts`).
 - Todo negócio nasce com uma dona (`criarNegocio`), e o gatilho `membro_mantem_dono` não deixa a última dona sair nem virar membro.
 - `src/dominio/permissoes.ts` (`pode(papel, acao)`) é a regra única para o conector e o painel.
-- `lancamento.autor_id` guarda quem anotou (preenchido a partir da 6c).
+- `lancamento.autor_id` guarda quem anotou (conector e painel, desde a 6c), e o extrato mostra o nome.
+- **Desfazer com equipe:** o membro desfaz só o que ele mesmo anotou; a dona desfaz o último lançamento de qualquer pessoa (ação `desfazer_dos_outros`).
+- **Painel por papel:** quem não é a dona não recebe lucro, custos, contas fixas nem meta, nem no JSON (`src/painel/papel.ts`); a aba Lucro some.
 
 **Sequência, sem mexer no que a usuária do piloto vê:**
 
@@ -97,7 +99,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 |---|---|---|---|
 | 6a. Base invisível | Semanas 1–2 do piloto | Migração `007_usuarios_e_papeis` (`usuario`, `membro`, `negocio.situacao`, `acesso.usuario_id`, `lancamento.autor_id`), uma dona para cada negócio existente, sessão com papel, `pode()`, ferramentas filtradas por papel | ✅ |
 | 6b. Console do admin | Semanas 2–3 | `/admin`: negócios com métricas (substitui as consultas manuais do `PILOTO.md`), criar negócio e convite da dona (substitui o `criar-acesso`), suspender e reativar, novos links da dona, auditoria das ações (migração `008_admin`; link pessoal por `npm run criar-admin` ou SQL Editor, guia em `docs/PUBLICAR.md`) | ✅ |
-| 6c. Equipe no painel | Semanas 3–4, liberada por negócio | Tela Equipe (convite por `wa.me`, papel, remover, último uso, links de cada pessoa), autor nos lançamentos, lucro e configurações só para a dona, instruções do conector para quem não é a dona | ⏳ |
+| 6c. Equipe no painel | Semanas 3–4, liberada por negócio | Tela Equipe (convite por `wa.me`, papel, remover, último uso, links de cada pessoa), autor nos lançamentos, lucro e configurações só para a dona, instruções do conector para quem não é a dona. A tela só aparece depois que o admin libera o negócio (**Liberar tela Equipe** no console; migração `009_equipe_liberada`) | ✅ |
 | 6d. OAuth | Depois da decisão do piloto | Login no painel e OAuth no conector MCP no lugar dos links secretos | ⏳ |
 
 As seções 3 a 6, 8 e 11 abaixo descrevem o **robô do WhatsApp**, que está **adiado**. O código e o passo a passo da Meta ficam em `server/src/whatsapp/` e `docs/WHATSAPP-ROBO.md`.

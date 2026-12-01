@@ -15,6 +15,8 @@ export interface Negocio {
   fuso: string;
   meta_lucro_centavos: number | null;
   situacao: SituacaoNegocio;
+  /** A dona já pode montar a equipe pelo painel (o admin libera). */
+  equipe_liberada: boolean;
 }
 
 /** Campos que a dona pode mudar; undefined = não mexe. */
