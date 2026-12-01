@@ -1,4 +1,8 @@
 import type { Conexao } from "../db/banco.js";
+import { criarDono } from "./equipe.js";
+
+/** Suspenso: o admin pausou (os links param). Encerrado: a conta foi fechada. */
+export type SituacaoNegocio = "ativo" | "suspenso" | "encerrado";
 
 /** O negócio dono do caderno. Tudo no banco pendura num negócio. */
 export interface Negocio {
@@ -10,6 +14,7 @@ export interface Negocio {
   pix_cidade: string | null;
   fuso: string;
   meta_lucro_centavos: number | null;
+  situacao: SituacaoNegocio;
 }
 
 /** Campos que a dona pode mudar; undefined = não mexe. */
@@ -45,12 +50,15 @@ export function faltasDoPix(neg: Negocio): string[] {
 }
 
 /**
- * Cria um negócio pelo nome (entrada pelo chat de IA, sem número de WhatsApp).
+ * Cria um negócio pelo nome (entrada pelo chat de IA, sem número de WhatsApp), já com a dona,
+ * para os links terem a quem pertencer. Chame dentro de uma transação.
  *
- *   const neg = await criarNegocio(banco, "Dudus da Vila");
+ *   const neg = await criarNegocio(t, "Dudus da Vila");
  */
 export async function criarNegocio(c: Conexao, nome: string): Promise<Negocio> {
-  return (await c.query<Negocio>("insert into negocio (nome) values ($1) returning *", [nome.trim()])).rows[0]!;
+  const neg = (await c.query<Negocio>("insert into negocio (nome) values ($1) returning *", [nome.trim()])).rows[0]!;
+  await criarDono(c, neg.id);
+  return neg;
 }
 
 /**
@@ -62,7 +70,10 @@ export async function garantirNegocio(c: Conexao, waId: string): Promise<{ negoc
   const ins = await c.query<Negocio>("insert into negocio (wa_id_dono) values ($1) on conflict (wa_id_dono) do nothing returning *", [
     waId,
   ]);
-  if (ins.rows[0]) return { negocio: ins.rows[0], novo: true };
+  if (ins.rows[0]) {
+    await criarDono(c, ins.rows[0].id);
+    return { negocio: ins.rows[0], novo: true };
+  }
   const r = await c.query<Negocio>("select * from negocio where wa_id_dono = $1", [waId]);
   return { negocio: r.rows[0]!, novo: false };
 }

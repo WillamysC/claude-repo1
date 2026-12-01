@@ -69,7 +69,7 @@ function registrarConfigurarNegocio({ s, banco, neg }: Contexto): void {
   );
 }
 
-function registrarLinkPainel({ s, banco, neg, urlBase }: Contexto): void {
+function registrarLinkPainel({ s, banco, neg, usuarioId, urlBase }: Contexto): void {
   s.registerTool(
     "link_painel",
     {
@@ -83,12 +83,26 @@ function registrarLinkPainel({ s, banco, neg, urlBase }: Contexto): void {
     },
     async (): Promise<Resposta> => {
       if (!urlBase) return responderTexto("O endereço público do servidor não está configurado (PUBLIC_URL).");
-      const token = await criarAcesso(banco, neg.id, { escopo: "painel", validadeDias: VALIDADE_PAINEL_DIAS, descricao: "pedido no chat" });
-      return responderTexto(
-        `Painel do ${neg.nome ?? "Caderninho"} (vale até ${vencimentoDoPainel(neg.fuso)}):\n${urlBase}/painel/${token}\n\n` +
-          "Abra no celular e salve na tela inicial (menu do navegador → Adicionar à tela inicial). " +
-          "Pelo painel dá para ver tudo e também anotar vendas e pagamentos. Quem tiver o link mexe no caderno: não encaminhe para outras pessoas.",
-      );
+      const token = await criarAcesso(banco, neg.id, {
+        escopo: "painel",
+        validadeDias: VALIDADE_PAINEL_DIAS,
+        descricao: "pedido no chat",
+        usuarioId,
+      });
+      return responderTexto(textoLinkPainel(neg, `${urlBase}/painel/${token}`));
     },
+  );
+}
+
+/**
+ * Resposta do link_painel: o endereço por extenso, a validade e o aviso de não encaminhar.
+ *
+ *   textoLinkPainel(neg, "https://caderninho.app/painel/abc") // "Painel do Dudus da Vila (vale até 31/12):\nhttps://…"
+ */
+export function textoLinkPainel(neg: Negocio, link: string): string {
+  return (
+    `Painel do ${neg.nome ?? "Caderninho"} (vale até ${vencimentoDoPainel(neg.fuso)}):\n${link}\n\n` +
+    "Abra no celular e salve na tela inicial (menu do navegador → Adicionar à tela inicial). " +
+    "Pelo painel dá para ver tudo e também anotar vendas e pagamentos. Quem tiver o link mexe no caderno: não encaminhe para outras pessoas."
   );
 }

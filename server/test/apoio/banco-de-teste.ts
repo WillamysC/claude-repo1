@@ -10,7 +10,7 @@ export function criarBancoDeTeste(): Banco {
 
 /** Cada teste começa com o caderno vazio. */
 export async function limparBanco(banco: Banco): Promise<void> {
-  await banco.query("truncate negocio, mensagem, acesso cascade");
+  await banco.query("truncate negocio, mensagem, acesso, usuario cascade");
 }
 
 /**

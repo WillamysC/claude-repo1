@@ -1,6 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Context, Hono } from "hono";
-import { negocioPorToken } from "../acesso.js";
+import { sessaoPorToken } from "../acesso.js";
 import type { Banco } from "../db/banco.js";
 import type { Log } from "../log.js";
 import { criarServidorMcp } from "./servidor.js";
@@ -33,21 +33,21 @@ export function urlBaseDaRequisicao(publicUrl: string | undefined, urlRequisicao
 
 /**
  * Endpoint MCP (Streamable HTTP, sem sessão): https://SERVIDOR/mcp/<token>.
- * Cada requisição monta um servidor MCP para o negócio dono do token. Sem estado em memória,
+ * Cada requisição monta um servidor MCP para a pessoa e o negócio do token. Sem estado em memória,
  * então reinícios e várias instâncias não atrapalham.
  *
  *   montarMcp(app, banco, { publicUrl: cfg.PUBLIC_URL, log });
  */
 export function montarMcp(app: Hono, banco: Banco, opts: { publicUrl?: string; log?: Log } = {}): void {
   app.all("/mcp/:token", async (c) => {
-    const neg = await negocioPorToken(banco, c.req.param("token"));
-    if (!neg) return c.json(erroJsonRpc(ERRO_LINK_INVALIDO, "Link de acesso inválido ou revogado"), 401);
+    const sessao = await sessaoPorToken(banco, c.req.param("token"));
+    if (!sessao) return c.json(erroJsonRpc(ERRO_LINK_INVALIDO, "Link de acesso inválido ou revogado"), 401);
     if (c.req.method !== "POST") return c.json(erroJsonRpc(ERRO_SEM_SESSAO, "Use POST (servidor sem sessão)"), 405, { Allow: "POST" });
     const urlBase = urlBaseDaRequisicao(opts.publicUrl, c.req.url, {
       proto: c.req.header("x-forwarded-proto"),
       host: c.req.header("host"),
     });
-    return atender(c, criarServidorMcp(banco, neg, { urlBase }), opts.log);
+    return atender(c, criarServidorMcp(banco, sessao, { urlBase }), opts.log);
   });
 }
 

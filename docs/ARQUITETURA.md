@@ -64,8 +64,41 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Anotar pelo painel: vendas (catálogo ou avulso; fiado, pago ou parte), pagamentos, desfazer, cadastrar e editar clientes | ✅ No ar |
 | Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
 | Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
-| Piloto de 4 semanas | ⏳ Próximo: seguir `docs/PILOTO.md` |
-| OAuth no lugar do link secreto | Depois do piloto |
+| Piloto de 4 semanas (fase 5) | ⏳ Próximo: seguir `docs/PILOTO.md` |
+| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b, 6c e 6d a seguir |
+
+### 0.1 Mudança de escopo (01/12/2026): equipe por negócio e admin da plataforma
+
+**Decisão.** O Caderninho passa a ter **pessoas**, não só negócios. Um **admin da plataforma** gerencia todos os negócios cadastrados; cada negócio tem uma **dona** (gestora), que gerencia o próprio ambiente e a equipe, quando houver mais de uma pessoa. Isso tira "vários usuários por negócio" da lista de fora do escopo (seção 1).
+
+| Papel | Quem é | O que pode |
+|---|---|---|
+| Admin da plataforma (`usuario.eh_admin`) | Equipe Caderninho | Lista os negócios com números agregados, cria negócio e convida a dona, suspende e reativa, revoga links, exporta e apaga (LGPD) |
+| Dona (`membro.papel = 'dono'`) | Quem contrata | Tudo no negócio: equipe, Pix, catálogo com custo, custos fixos, lucro |
+| Membro (`membro.papel = 'membro'`) | Atendente, ajudante | Anota vendas, pagamentos e desfaz; consulta e cadastra clientes; gera cobrança; abre o painel |
+
+**Decisões tomadas:**
+
+1. **O admin não vê o fiado nem os clientes de um negócio.** A vendedora é a controladora dos dados e o Caderninho é o operador (seção 14). O console mostra só números agregados (uso, dias ativos, recusas). Para suporte, haverá um "modo suporte" com prazo, registrado em auditoria e autorizado pela dona.
+2. **Custo, margem e lucro são só da dona.** No conector, as ferramentas que a pessoa não pode usar ficam ocultas (`src/mcp/permissoes.ts`), para o assistente não oferecê-las.
+3. **Uma pessoa pode estar em mais de um negócio.** O banco já permite; a tela para trocar de negócio fica para quando alguém precisar.
+4. **Antes do OAuth, o acesso é por convite com link pessoal**: cada pessoa tem os próprios links, e removê-la da equipe derruba todos eles.
+
+**Regras no banco e no código:**
+
+- Todo link (`acesso.usuario_id`) é de uma pessoa. Ele vale enquanto ela for membro ativo, não estiver desativada e o negócio estiver `ativo` (`sessaoPorToken` em `src/acesso.ts`).
+- Todo negócio nasce com uma dona (`criarNegocio`), e o gatilho `membro_mantem_dono` não deixa a última dona sair nem virar membro.
+- `src/dominio/permissoes.ts` (`pode(papel, acao)`) é a regra única para o conector e o painel.
+- `lancamento.autor_id` guarda quem anotou (preenchido a partir da 6c).
+
+**Sequência, sem mexer no que a usuária do piloto vê:**
+
+| Etapa | Quando | Entrega | Estado |
+|---|---|---|---|
+| 6a. Base invisível | Semanas 1–2 do piloto | Migração `007_usuarios_e_papeis` (`usuario`, `membro`, `negocio.situacao`, `acesso.usuario_id`, `lancamento.autor_id`), uma dona para cada negócio existente, sessão com papel, `pode()`, ferramentas filtradas por papel | ✅ |
+| 6b. Console do admin | Semanas 2–3 | `/admin`: negócios com métricas (substitui as consultas manuais do `PILOTO.md`), criar negócio e convite da dona (substitui o `criar-acesso`), suspender e reativar, auditoria das ações | ⏳ |
+| 6c. Equipe no painel | Semanas 3–4, liberada por negócio | Tela Equipe (convite por `wa.me`, papel, remover, último uso, links de cada pessoa), autor nos lançamentos, lucro e configurações só para a dona, instruções do conector para quem não é a dona | ⏳ |
+| 6d. OAuth | Depois da decisão do piloto | Login no painel e OAuth no conector MCP no lugar dos links secretos | ⏳ |
 
 As seções 3 a 6, 8 e 11 abaixo descrevem o **robô do WhatsApp**, que está **adiado**. O código e o passo a passo da Meta ficam em `server/src/whatsapp/` e `docs/WHATSAPP-ROBO.md`.
 
@@ -91,7 +124,7 @@ Critérios de sucesso, medidos depois de 4 semanas de piloto:
 | Ela informou o custo dos produtos e as contas fixas, e consultou "como tá o mês?" | ≥ 1 vez por semana a partir da semana 2 |
 | Ela continua usando na semana 4 sem ser lembrada | sim |
 
-**Fora do escopo do protótipo:** agenda e serviços (refrigeração), envio automático de mensagens para os clientes dela, conciliação automática de Pix, cobrança da assinatura, vários usuários por negócio.
+**Fora do escopo do protótipo:** agenda e serviços (refrigeração), envio automático de mensagens para os clientes dela, conciliação automática de Pix, cobrança da assinatura. Vários usuários por negócio saíram desta lista em 01/12/2026 (seção 0.1).
 
 ---
 

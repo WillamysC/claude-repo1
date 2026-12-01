@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { transacao, type Banco, type Conexao } from "../db/banco.js";
-import type { Negocio } from "../dominio/negocio.js";
+import type { Sessao } from "../acesso.js";
 import { medirUso, resultadoFerramenta, type AlvoDoUso } from "../uso.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
@@ -9,6 +9,7 @@ import { registrarLote } from "./ferramentas/lote.js";
 import { registrarLucro } from "./ferramentas/lucro.js";
 import { registrarNegocio } from "./ferramentas/negocio.js";
 import { registrarVendas } from "./ferramentas/vendas.js";
+import { restringirFerramentas, type RegistrarFerramenta } from "./permissoes.js";
 
 export const INSTRUCOES = `Você está conectado ao Caderninho, o caderno de vendas e fiado de um pequeno negócio.
 A pessoa que conversa com você é a dona do negócio. Ela fala do jeito dela ("a Ana levou 3 dudu de morango, fiado", "o Josué pagou 20"); você traduz isso em chamadas das ferramentas.
@@ -25,8 +26,6 @@ Regras:
 - Painel: quando a pessoa pedir o painel, a tela, o link ou "ver tudo", chame link_painel e mostre o endereço https completo exatamente como ele veio. Não monte um painel ou resumo próprio no lugar.
 - Nunca invente links, botões ou atalhos. Todo link do Caderninho vem de uma ferramenta (link_painel ou gerar_cobranca), escrito por extenso.`;
 
-type RegistrarFerramenta = (nome: string, config: unknown, cb: (...a: unknown[]) => Promise<unknown>) => unknown;
-
 /**
  * Cada ferramenta registra o uso (nome e resultado, sem conteúdo) ao terminar.
  * Troca o registerTool do servidor por um que embrulha o callback: assim nenhuma ferramenta
@@ -40,15 +39,18 @@ function medirFerramentas(s: McpServer, alvo: AlvoDoUso): void {
 }
 
 /**
- * Monta o servidor MCP de UM negócio, com todas as ferramentas.
+ * Monta o servidor MCP de UM negócio, para a pessoa do link, com as ferramentas que o papel dela permite.
  * As ferramentas ficam em ./ferramentas/, um arquivo por assunto.
  *
- *   const servidor = criarServidorMcp(banco, neg, { urlBase: "https://caderninho.exemplo" });
+ *   const servidor = criarServidorMcp(banco, sessao, { urlBase: "https://caderninho.exemplo" });
  */
-export function criarServidorMcp(banco: Banco, neg: Negocio, opts: { urlBase?: string } = {}): McpServer {
+export function criarServidorMcp(banco: Banco, sessao: Sessao, opts: { urlBase?: string } = {}): McpServer {
   const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: INSTRUCOES });
+  const neg = sessao.negocio;
   medirFerramentas(s, { banco, negocioId: neg.id, canal: "mcp" });
-  const ctx: Contexto = { s, banco, neg, tx: <T>(fn: (c: Conexao) => Promise<T>) => transacao(banco, fn), urlBase: opts.urlBase };
+  restringirFerramentas(s, sessao.papel);
+  const tx = <T>(fn: (c: Conexao) => Promise<T>): Promise<T> => transacao(banco, fn);
+  const ctx: Contexto = { s, banco, neg, usuarioId: sessao.usuarioId, tx, urlBase: opts.urlBase };
   registrarNegocio(ctx);
   registrarClientes(ctx);
   registrarVendas(ctx);

@@ -14,6 +14,8 @@ export interface Contexto {
   s: McpServer;
   banco: Banco;
   neg: Negocio;
+  /** Pessoa do link (fase 6): links que ela pedir (painel) são dela. */
+  usuarioId: string;
   /** Roda numa transação: ou grava tudo, ou nada. */
   tx: <T>(fn: (c: Conexao) => Promise<T>) => Promise<T>;
   /** Endereço público do servidor, para montar links. */
