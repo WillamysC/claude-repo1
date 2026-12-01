@@ -51,7 +51,7 @@ O próprio teste cria e apaga o banco `caderninho_teste`.
 - `src/mcp/ferramentas/`: um arquivo por assunto. Os textos longos ficam fora do registro das ferramentas (ex.: `textos-clientes.ts`).
 - `src/painel/`: rotas finas. O JSON das telas é montado em `resumo.ts`; as validações ficam em `escrita/validacao.ts`.
 - Prefira módulos pequenos e focados a arquivos que fazem tudo.
-- `app/index.html` é o protótipo de um arquivo só (abre no navegador sem instalar nada) e fica fora destas regras.
+- `docs/prototipo/index.html` é o protótipo de um arquivo só (abre no navegador sem instalar nada) e fica fora destas regras.
 
 ## Formatação
 
