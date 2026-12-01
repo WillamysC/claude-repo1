@@ -1,5 +1,5 @@
 import type { Conexao } from "../db/banco.js";
-import { criarDono } from "./equipe.js";
+import { criarDono, type NovaPessoa } from "./equipe.js";
 
 /** Suspenso: o admin pausou (os links param). Encerrado: a conta foi fechada. */
 export type SituacaoNegocio = "ativo" | "suspenso" | "encerrado";
@@ -53,11 +53,11 @@ export function faltasDoPix(neg: Negocio): string[] {
  * Cria um negócio pelo nome (entrada pelo chat de IA, sem número de WhatsApp), já com a dona,
  * para os links terem a quem pertencer. Chame dentro de uma transação.
  *
- *   const neg = await criarNegocio(t, "Dudus da Vila");
+ *   const neg = await criarNegocio(t, "Dudus da Vila", { nome: "Lúcia", telefone: "5581999991234" });
  */
-export async function criarNegocio(c: Conexao, nome: string): Promise<Negocio> {
+export async function criarNegocio(c: Conexao, nome: string, dona: NovaPessoa = {}): Promise<Negocio> {
   const neg = (await c.query<Negocio>("insert into negocio (nome) values ($1) returning *", [nome.trim()])).rows[0]!;
-  await criarDono(c, neg.id);
+  await criarDono(c, neg.id, dona);
   return neg;
 }
 

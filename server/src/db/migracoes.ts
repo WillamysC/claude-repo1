@@ -299,4 +299,31 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Fase 6b: console do admin. O link de admin é de uma pessoa (usuario.eh_admin) e não de um negócio.
+    // Toda ação do admin fica registrada em auditoria_admin (quem, o quê, em qual negócio, quando).
+    nome: "008_admin",
+    sql: /* sql */ `
+alter table acesso alter column negocio_id drop not null;
+alter table acesso drop constraint acesso_escopo_check;
+alter table acesso add constraint acesso_escopo_check check (escopo in ('mcp', 'painel', 'admin'));
+alter table acesso add constraint acesso_admin_sem_negocio check ((escopo = 'admin') = (negocio_id is null));
+
+create table auditoria_admin (
+  id          bigint generated always as identity primary key,
+  usuario_id  uuid not null references usuario(id) on delete cascade,
+  acao        text not null,
+  negocio_id  uuid references negocio(id) on delete set null,
+  detalhe     text check (char_length(detalhe) <= 200),  -- nunca segredo (link, token) nem dado de cliente
+  criado_em   timestamptz not null default now()
+);
+create index auditoria_admin_recente_idx on auditoria_admin (criado_em desc);
+alter table auditoria_admin enable row level security;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on auditoria_admin from anon, authenticated;
+  end if;
+end $$;
+`,
+  },
 ];

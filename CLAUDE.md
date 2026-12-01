@@ -39,7 +39,7 @@ O próprio teste cria e apaga o banco `caderninho_teste`.
 
 ## Dependências
 
-- Injete as dependências por parâmetro ou construtor, não por variável global ou import. `index.ts` é o único lugar que lê `process.env` e cria as dependências de verdade. Os scripts de linha de comando (`criar-acesso.ts`, `db/migrar.ts`) também leem o ambiente, porque eles mesmos são pontos de entrada.
+- Injete as dependências por parâmetro ou construtor, não por variável global ou import. `index.ts` é o único lugar que lê `process.env` e cria as dependências de verdade. Os scripts de linha de comando (`criar-acesso.ts`, `criar-admin.ts`, `db/migrar.ts`) também leem o ambiente, porque eles mesmos são pontos de entrada.
 - Bibliotecas de terceiros ficam atrás de uma interface fina, do projeto:
   - Postgres: `src/db/banco.ts` (`Conexao`, `Banco`). Só esse arquivo importa `pg`.
   - WhatsApp Cloud API: `src/whatsapp/mensageiro.ts` (`Mensageiro`).
@@ -49,6 +49,7 @@ O próprio teste cria e apaga o banco `caderninho_teste`.
 
 - `src/dominio/`: regras do negócio, sem HTTP. Conector e painel chamam `operacoes.ts` (escrita) e `relatorios.ts` (leitura) para mostrarem os mesmos números.
 - `src/mcp/ferramentas/`: um arquivo por assunto. Os textos longos ficam fora do registro das ferramentas (ex.: `textos-clientes.ts`).
+- `src/admin/`: console do admin da plataforma (rotas finas; regras em `dominio/plataforma.ts`, números em `dominio/metricas.ts`). Só contagens: o admin não lê fiado nem clientes.
 - `src/painel/`: rotas finas. O JSON das telas é montado em `resumo.ts`; as validações ficam em `escrita/validacao.ts`.
 - Prefira módulos pequenos e focados a arquivos que fazem tudo.
 - `docs/prototipo/index.html` é o protótipo de um arquivo só (abre no navegador sem instalar nada) e fica fora destas regras.
@@ -60,5 +61,5 @@ O próprio teste cria e apaga o banco `caderninho_teste`.
 ## Logs
 
 - O servidor registra em JSON estruturado, uma linha por evento (`src/log.ts`), com campos explícitos (`CamposLog`).
-- Saída para pessoas na linha de comando (`criar-acesso`, `migrate`) é texto simples.
+- Saída para pessoas na linha de comando (`criar-acesso`, `criar-admin`, `migrate`) é texto simples.
 - Link de acesso nunca aparece inteiro no log (`mascararCaminho`).

@@ -12,6 +12,9 @@ import type { Negocio } from "./dominio/negocio.js";
  */
 export type Escopo = "mcp" | "painel";
 
+/** Link do console do admin (https://SERVIDOR/admin/<token>): de uma pessoa com usuario.eh_admin, sem negócio. Vence. */
+export const VALIDADE_ADMIN_DIAS = 30;
+
 export interface OpcoesAcesso {
   descricao?: string;
   escopo?: Escopo;
@@ -49,14 +52,16 @@ export async function criarAcesso(c: Conexao, negocioId: string, opts: OpcoesAce
 }
 
 /**
- * Revoga os links do negócio (só de um escopo, se informado). Devolve quantos foram revogados.
+ * Revoga os links do negócio (só de um escopo e de uma pessoa, se informados). Devolve quantos foram revogados.
  *
  *   await revogarAcessos(banco, neg.id, "mcp");
+ *   await revogarAcessos(banco, neg.id, "mcp", dona.id); // só os da dona
  */
-export async function revogarAcessos(c: Conexao, negocioId: string, escopo?: Escopo): Promise<number> {
+export async function revogarAcessos(c: Conexao, negocioId: string, escopo?: Escopo, usuarioId?: string): Promise<number> {
   const r = await c.query(
-    "update acesso set revogado_em = now() where negocio_id = $1 and revogado_em is null and ($2::text is null or escopo = $2)",
-    [negocioId, escopo ?? null],
+    `update acesso set revogado_em = now()
+      where negocio_id = $1 and revogado_em is null and ($2::text is null or escopo = $2) and ($3::uuid is null or usuario_id = $3)`,
+    [negocioId, escopo ?? null, usuarioId ?? null],
   );
   return r.rowCount ?? 0;
 }
@@ -93,6 +98,40 @@ export async function sessaoPorToken(c: Conexao, token: string, escopo: Escopo =
  */
 export async function negocioPorToken(c: Conexao, token: string, escopo: Escopo = "mcp"): Promise<Negocio | null> {
   return (await sessaoPorToken(c, token, escopo))?.negocio ?? null;
+}
+
+/**
+ * Gera um link do console do admin para a pessoa (que precisa ter eh_admin). Vence em VALIDADE_ADMIN_DIAS.
+ *
+ *   const token = await criarAcessoAdmin(banco, admin.id);
+ */
+export async function criarAcessoAdmin(c: Conexao, usuarioId: string, validadeDias = VALIDADE_ADMIN_DIAS): Promise<string> {
+  const token = randomBytes(24).toString("base64url");
+  await c.query(
+    `insert into acesso (usuario_id, token_hash, descricao, escopo, expira_em)
+     values ($1, $2, 'console do admin', 'admin', now() + make_interval(days => $3::int))`,
+    [usuarioId, hashDoToken(token), validadeDias],
+  );
+  return token;
+}
+
+/**
+ * Id do admin dono do token, se o link de admin vale e a pessoa continua admin e ativa.
+ *
+ *   const adminId = await adminPorToken(banco, c.req.param("token"));
+ */
+export async function adminPorToken(c: Conexao, token: string): Promise<string | null> {
+  if (!TOKEN_RE.test(token)) return null;
+  const r = await c.query<{ acesso_id: string; usuario_id: string }>(
+    `select a.id as acesso_id, a.usuario_id from acesso a join usuario u on u.id = a.usuario_id
+      where a.token_hash = $1 and a.escopo = 'admin' and a.revogado_em is null and a.expira_em > now()
+        and u.eh_admin and u.desativado_em is null`,
+    [hashDoToken(token)],
+  );
+  const row = r.rows[0];
+  if (!row) return null;
+  await marcarUso(c, row.acesso_id);
+  return row.usuario_id;
 }
 
 /** Grava o último uso no máximo a cada 5 minutos, para não escrever no banco a cada chamada. */

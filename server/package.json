@@ -10,6 +10,7 @@
     "migrate": "tsx src/db/migrar.ts",
     "typecheck": "tsc -p tsconfig.check.json",
     "criar-acesso": "tsx src/criar-acesso.ts",
+    "criar-admin": "tsx src/criar-admin.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

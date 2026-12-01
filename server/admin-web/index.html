@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Caderninho · Admin</title>
+    <link rel="stylesheet" href="/admin-web/admin.css" />
+  </head>
+  <body>
+    <header class="topo">
+      <h1>Caderninho <span>Admin</span></h1>
+      <p class="sub">Negócios cadastrados. Só contagens: o fiado e os clientes de cada negócio não aparecem aqui.</p>
+    </header>
+    <main class="wrap">
+      <section class="cartao">
+        <h2>Novo negócio</h2>
+        <form id="form-novo" class="form-novo">
+          <label>Nome do negócio <input name="nome" required maxlength="80" placeholder="Dudus da Vila" /></label>
+          <label>Nome da dona <input name="donaNome" maxlength="80" placeholder="Lúcia" /></label>
+          <label>Celular da dona <input name="donaTelefone" maxlength="30" inputmode="tel" placeholder="(81) 99999-1234" /></label>
+          <button type="submit">Criar e gerar links</button>
+        </form>
+        <div id="resultado" hidden></div>
+      </section>
+      <section>
+        <h2>Negócios <small id="total"></small></h2>
+        <p class="carregando" id="carregando">Carregando…</p>
+        <div id="negocios" class="lista"></div>
+      </section>
+      <section class="cartao">
+        <h2>Últimas ações dos admins</h2>
+        <ul id="auditoria" class="auditoria"></ul>
+      </section>
+    </main>
+    <dialog id="detalhe"><div id="detalhe-in"></div></dialog>
+    <script src="/admin-web/admin.js" defer></script>
+  </body>
+</html>

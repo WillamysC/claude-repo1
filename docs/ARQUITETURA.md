@@ -65,7 +65,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
 | Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
 | Piloto de 4 semanas (fase 5) | ⏳ Próximo: seguir `docs/PILOTO.md` |
-| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b, 6c e 6d a seguir |
+| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c e 6d a seguir |
 
 ### 0.1 Mudança de escopo (01/12/2026): equipe por negócio e admin da plataforma
 
@@ -96,7 +96,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Etapa | Quando | Entrega | Estado |
 |---|---|---|---|
 | 6a. Base invisível | Semanas 1–2 do piloto | Migração `007_usuarios_e_papeis` (`usuario`, `membro`, `negocio.situacao`, `acesso.usuario_id`, `lancamento.autor_id`), uma dona para cada negócio existente, sessão com papel, `pode()`, ferramentas filtradas por papel | ✅ |
-| 6b. Console do admin | Semanas 2–3 | `/admin`: negócios com métricas (substitui as consultas manuais do `PILOTO.md`), criar negócio e convite da dona (substitui o `criar-acesso`), suspender e reativar, auditoria das ações | ⏳ |
+| 6b. Console do admin | Semanas 2–3 | `/admin`: negócios com métricas (substitui as consultas manuais do `PILOTO.md`), criar negócio e convite da dona (substitui o `criar-acesso`), suspender e reativar, novos links da dona, auditoria das ações (migração `008_admin`; link pessoal por `npm run criar-admin` ou SQL Editor, guia em `docs/PUBLICAR.md`) | ✅ |
 | 6c. Equipe no painel | Semanas 3–4, liberada por negócio | Tela Equipe (convite por `wa.me`, papel, remover, último uso, links de cada pessoa), autor nos lançamentos, lucro e configurações só para a dona, instruções do conector para quem não é a dona | ⏳ |
 | 6d. OAuth | Depois da decisão do piloto | Login no painel e OAuth no conector MCP no lugar dos links secretos | ⏳ |
 

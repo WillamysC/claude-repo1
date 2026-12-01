@@ -29,6 +29,8 @@ describe("log JSON", () => {
     expect(mascararCaminho("/mcp/AbCdEfGhIjKl")).toBe("/mcp/AbCd…");
     expect(mascararCaminho("/painel/AbCdEfGhIjKl")).toBe("/painel/AbCd…");
     expect(mascararCaminho("/api/painel/AbCdEfGhIjKl/clientes/1")).toBe("/api/painel/AbCd…/clientes/1");
+    expect(mascararCaminho("/admin/AbCdEfGhIjKl")).toBe("/admin/AbCd…");
+    expect(mascararCaminho("/api/admin/AbCdEfGhIjKl/negocios")).toBe("/api/admin/AbCd…/negocios");
     expect(mascararCaminho("/saude")).toBe("/saude");
   });
 });

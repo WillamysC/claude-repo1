@@ -59,35 +59,37 @@ A cada mudança enviada para a branch escolhida, o Render publica de novo sozinh
 
 ## 3. Criar o negócio e o link do conector
 
-O plano grátis do Render não tem terminal, então o jeito mais simples é pelo **SQL Editor do Neon** (menu lateral do projeto). Cole, troque o nome do negócio e clique em **Run**:
+Os negócios são criados pelo **console do admin** (`https://SEU-ENDERECO/admin/<código>`), que mostra os links da dona e monta o convite pelo WhatsApp. O console também suspende e reativa negócios e troca os links da dona quando um vaza.
+
+**Primeiro, o seu link de admin.** O plano grátis do Render não tem terminal, então use o **SQL Editor do Neon** (menu lateral do projeto). Cole, troque o e-mail e o nome e clique em **Run**:
 
 ```sql
-with n as (insert into negocio (nome) values ('Dudus da Vila') returning id),
+with u as (insert into usuario (email, nome, eh_admin) values ('voce@exemplo.com', 'Seu nome', true) returning id),
      t as (select replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') as token),
-     a as (insert into acesso (negocio_id, token_hash, descricao)
-           select n.id, encode(sha256(convert_to(t.token, 'UTF8')), 'hex'), 'criado no SQL Editor' from n, t)
+     a as (insert into acesso (usuario_id, token_hash, descricao, escopo, expira_em)
+           select u.id, encode(sha256(convert_to(t.token, 'UTF8')), 'hex'), 'criado no SQL Editor', 'admin', now() + interval '30 days' from u, t)
 select token from t;
 ```
 
-O resultado é um código de 64 letras e números. O link do conector é:
+O resultado é um código de 64 letras e números. O link do console é:
 
 ```
-https://SEU-ENDERECO/mcp/CODIGO
+https://SEU-ENDERECO/admin/CODIGO
 ```
 
-O banco guarda só uma impressão digital (hash) do código, não o código em si. Por isso ele aparece só agora: guarde o link no seu gerenciador de senhas. O histórico do SQL Editor pode guardar o resultado; se quiser, apague a consulta do histórico depois.
+Ele vale 30 dias. O banco guarda só uma impressão digital (hash) do código, não o código em si. Por isso ele aparece só agora: guarde o link no seu gerenciador de senhas. O histórico do SQL Editor pode guardar o resultado; se quiser, apague a consulta do histórico depois.
 
-**Trocar o link** (vazou, celular perdido): no SQL Editor,
-```sql
-update acesso set revogado_em = now()
- where revogado_em is null and negocio_id = (select id from negocio where nome = 'Dudus da Vila');
-```
-e rode de novo a consulta de criação, trocando a primeira linha por `with n as (select id from negocio where nome = 'Dudus da Vila'),`.
+**Renovar o link de admin** (venceu ou vazou): rode a mesma consulta trocando a primeira linha por
+`with u as (select id from usuario where lower(email) = lower('voce@exemplo.com') and eh_admin),`.
+Para derrubar os links antigos antes, rode `update acesso set revogado_em = now() where escopo = 'admin' and revogado_em is null;`.
+
+**Depois, no console:** preencha o nome do negócio, o nome e o celular da dona e toque em **Criar e gerar links**. Os links aparecem uma vez só; o botão **Enviar convite pelo WhatsApp** abre a conversa com a dona e a mensagem pronta. Para trocar os links da dona, use **Novos links da dona** no cartão do negócio.
 
 *Alternativa, se você tiver Node 22 e o repositório no computador:*
 ```bash
 cd server && npm ci
-DATABASE_URL='postgresql://...sslmode=verify-full' PUBLIC_URL='https://SEU-ENDERECO' npm run criar-acesso -- "Dudus da Vila"
+DATABASE_URL='postgresql://...sslmode=verify-full' PUBLIC_URL='https://SEU-ENDERECO' npm run criar-admin -- --email voce@exemplo.com --nome "Seu nome"
+DATABASE_URL='postgresql://...sslmode=verify-full' PUBLIC_URL='https://SEU-ENDERECO' npm run criar-acesso -- "Dudus da Vila"   # sem o console
 ```
 
 ## 4. Manter o servidor acordado (opcional, recomendado)
