@@ -1,0 +1,58 @@
+# Backup semanal do banco do Caderninho (Neon), cifrado.
+# O repositório é público: os arquivos de backup de um workflow podem ser baixados por qualquer pessoa
+# logada no GitHub. Por isso o arquivo sai cifrado (AES-256) com uma senha que só fica nos segredos.
+#
+# Configuração (uma vez), em Settings → Secrets and variables → Actions → New repository secret:
+#   BACKUP_DATABASE_URL  a mesma string de conexão do Neon usada no Render
+#   BACKUP_SENHA         uma senha longa; guarde num gerenciador de senhas, sem ela o backup não abre
+# Como restaurar: docs/PILOTO.md, seção "Backup".
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # segundas, 06:17 UTC (03:17 em Recife)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      SENHA: ${{ secrets.BACKUP_SENHA }}
+    steps:
+      - name: Conferir os segredos
+        id: conf
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$SENHA" ]; then
+            echo "::warning::Faltam os segredos BACKUP_DATABASE_URL e BACKUP_SENHA. Backup pulado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Exportar e cifrar
+        if: steps.conf.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          # pg_dump de uma versão igual ou mais nova que a do servidor (o Neon pode estar em 17 ou 18).
+          docker run --rm -e DATABASE_URL postgres:18 \
+            sh -c 'pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges' > banco.dump
+          test -s banco.dump
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+            -o "caderninho-$(date -u +%Y-%m-%d).dump.gpg" banco.dump 3<<<"$SENHA"
+          shred -u banco.dump 2>/dev/null || rm -f banco.dump
+          ls -l ./*.dump.gpg
+
+      - name: Guardar por 90 dias
+        if: steps.conf.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-caderninho-${{ github.run_number }}
+          path: "*.dump.gpg"
+          retention-days: 90
+          if-no-files-found: error
