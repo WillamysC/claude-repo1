@@ -199,4 +199,25 @@ alter table cliente add column endereco text check (char_length(endereco) <= 120
 alter table cliente add column observacao text check (char_length(observacao) <= 300);
 `,
   },
+  {
+    // Medir o piloto sem guardar conteúdo: só qual ação, por qual canal, se deu certo e quando.
+    nome: "006_registro_de_uso",
+    sql: /* sql */ `
+create table uso (
+  id          bigint generated always as identity primary key,
+  negocio_id  uuid not null references negocio(id) on delete cascade,
+  canal       text not null check (canal in ('mcp', 'painel')),
+  acao        text not null,
+  resultado   text not null check (resultado in ('ok', 'recusado', 'erro')),
+  criado_em   timestamptz not null default now()
+);
+create index uso_negocio_idx on uso (negocio_id, criado_em);
+alter table uso enable row level security;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on uso from anon, authenticated;
+  end if;
+end $$;
+`,
+  },
 ];
