@@ -23,7 +23,7 @@ const MensagemWa = z
   })
   .passthrough();
 
-const Payload = z
+const PayloadWebhook = z
   .object({
     object: z.string(),
     entry: z.array(
@@ -36,7 +36,9 @@ const Payload = z
                 value: z
                   .object({
                     metadata: z.object({ phone_number_id: z.string() }).passthrough().optional(),
-                    contacts: z.array(z.object({ wa_id: z.string(), profile: z.object({ name: z.string() }).optional() }).passthrough()).optional(),
+                    contacts: z
+                      .array(z.object({ wa_id: z.string(), profile: z.object({ name: z.string() }).optional() }).passthrough())
+                      .optional(),
                     messages: z.array(MensagemWa).optional(),
                   })
                   .passthrough(),
@@ -61,35 +63,50 @@ export interface MensagemRecebida {
   recebidaEm: Date;
 }
 
-/** Extrai as mensagens do payload que são para o nosso número. Status de entrega e afins são ignorados. */
+export type MensagemWa = z.infer<typeof MensagemWa>;
+type ValorMudanca = z.infer<typeof PayloadWebhook>["entry"][number]["changes"][number]["value"];
+export type BaseMensagem = Pick<MensagemRecebida, "waMessageId" | "de" | "nomePerfil" | "recebidaEm">;
+
+/**
+ * Extrai as mensagens do payload que são para o nosso número. Status de entrega e afins são ignorados.
+ *
+ *   const msgs = extrairMensagens(JSON.parse(corpo), cfg.phoneNumberId);
+ */
 export function extrairMensagens(json: unknown, phoneNumberId: string): MensagemRecebida[] {
-  const r = Payload.safeParse(json);
+  const r = PayloadWebhook.safeParse(json);
   if (!r.success || r.data.object !== "whatsapp_business_account") return [];
-  const out: MensagemRecebida[] = [];
-  for (const entry of r.data.entry) {
-    for (const ch of entry.changes) {
-      if (ch.field !== "messages") continue;
-      const v = ch.value;
-      if (v.metadata && v.metadata.phone_number_id !== phoneNumberId) continue;
-      for (const m of v.messages ?? []) {
-        const nome = v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name;
-        const base = { waMessageId: m.id, de: m.from.replace(/\D/g, ""), nomePerfil: nome, recebidaEm: new Date(Number(m.timestamp) * 1000) };
-        if (m.type === "text" && m.text) out.push({ ...base, tipo: "texto", conteudo: m.text.body });
-        else if (m.type === "audio" && m.audio) out.push({ ...base, tipo: "audio", midiaId: m.audio.id });
-        else if (m.type === "interactive" && m.interactive) {
-          const resp = m.interactive.button_reply ?? m.interactive.list_reply;
-          out.push({ ...base, tipo: "botao", conteudo: resp?.id ?? resp?.title });
-        } else if (m.type === "button" && m.button) out.push({ ...base, tipo: "botao", conteudo: m.button.payload ?? m.button.text });
-        else out.push({ ...base, tipo: "outro" });
-      }
-    }
+  return r.data.entry
+    .flatMap((entry) => entry.changes)
+    .filter((ch) => ch.field === "messages" && (!ch.value.metadata || ch.value.metadata.phone_number_id === phoneNumberId))
+    .flatMap((ch) => (ch.value.messages ?? []).map((m) => converterMensagem(m, baseDaMensagem(m, ch.value))));
+}
+
+function baseDaMensagem(m: MensagemWa, v: ValorMudanca): BaseMensagem {
+  const nome = v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name;
+  return { waMessageId: m.id, de: m.from.replace(/\D/g, ""), nomePerfil: nome, recebidaEm: new Date(Number(m.timestamp) * 1000) };
+}
+
+/**
+ * Uma mensagem da Meta no nosso formato: texto, áudio, botão ou "outro" (figurinha, foto...).
+ *
+ *   converterMensagem({ type: "text", text: { body: "oi" }, ... }, base) // { tipo: "texto", conteudo: "oi", ... }
+ */
+export function converterMensagem(m: MensagemWa, base: BaseMensagem): MensagemRecebida {
+  if (m.type === "text" && m.text) return { ...base, tipo: "texto", conteudo: m.text.body };
+  if (m.type === "audio" && m.audio) return { ...base, tipo: "audio", midiaId: m.audio.id };
+  if (m.type === "interactive" && m.interactive) {
+    const resp = m.interactive.button_reply ?? m.interactive.list_reply;
+    return { ...base, tipo: "botao", conteudo: resp?.id ?? resp?.title };
   }
-  return out;
+  if (m.type === "button" && m.button) return { ...base, tipo: "botao", conteudo: m.button.payload ?? m.button.text };
+  return { ...base, tipo: "outro" };
 }
 
 /**
  * Celulares brasileiros às vezes chegam do WhatsApp sem o nono dígito (55 81 9999-1234 → 558199991234).
  * Devolve as duas formas para comparar com a lista de números permitidos.
+ *
+ *   variantesNumeroBR("5581999991234") // ["5581999991234", "558199991234"]
  */
 export function variantesNumeroBR(numero: string): string[] {
   const d = numero.replace(/\D/g, "");
@@ -100,6 +117,11 @@ export function variantesNumeroBR(numero: string): string[] {
   return [d];
 }
 
+/**
+ * O número (com ou sem o nono dígito) está na lista do piloto?
+ *
+ *   numeroPermitido("558199991234", new Set(["5581999991234"])) // true
+ */
 export function numeroPermitido(numero: string, permitidos: Set<string>): boolean {
   return variantesNumeroBR(numero).some((v) => permitidos.has(v));
 }

@@ -1,22 +1,22 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { criarAcesso, criarNegocio, revogarAcessos } from "../src/acesso.js";
+import { criarAcesso, revogarAcessos } from "../src/acesso.js";
 import { criarApp } from "../src/app.js";
-import { criarBanco } from "../src/db/banco.js";
-import { hojeEm } from "../src/dominio/catalogo.js";
+import { criarNegocio } from "../src/dominio/negocio.js";
+import type { ExtratoPainel, ResumoPainel } from "../src/painel/resumo.js";
+import { criarBancoDeTeste, limparBanco } from "./apoio/banco-de-teste.js";
+import { hojeEm } from "../src/dominio/datas.js";
 
-const banco = criarBanco(process.env.DATABASE_URL_TESTE ?? "postgres://caderninho:caderninho@localhost:5432/caderninho_teste");
-afterAll(() => banco.end());
-beforeEach(async () => {
-  await banco.query("truncate negocio, mensagem, acesso cascade");
-});
+const banco = criarBancoDeTeste();
+afterAll(() => banco.encerrar());
+beforeEach(() => limparBanco(banco));
 
 const app = criarApp({ banco, publicUrl: "https://caderninho.exemplo" });
 
 async function conectar(token: string) {
   const t = new StreamableHTTPClientTransport(new URL(`http://caderninho.test/mcp/${token}`), {
-    fetch: (url, init) => app.request(url.toString(), init as RequestInit),
+    fetch: async (url, init) => app.request(url.toString(), init),
   });
   const cli = new Client({ name: "teste", version: "1" });
   await cli.connect(t);
@@ -33,7 +33,13 @@ async function negocioComDados() {
   await chamar("salvar_produto", { nome: "Brigadeiro", preco: 2.5 });
   await chamar("cadastrar_cliente", { nome: "Ana Paula", telefone: "81 99999-1234", limite_fiado: 10 });
   await chamar("registrar_venda", { cliente: "Ana Paula", itens: [{ produto: "bolo", quantidade: 2 }] }); // 16,00 fiado
-  await chamar("registrar_venda", { cliente: "Bia", cliente_novo: true, itens: [{ produto: "brigadeiro", quantidade: 4 }], pago_agora: 4, forma_pagamento: "pix" }); // 10,00, 6,00 fiado
+  await chamar("registrar_venda", {
+    cliente: "Bia",
+    cliente_novo: true,
+    itens: [{ produto: "brigadeiro", quantidade: 4 }],
+    pago_agora: 4,
+    forma_pagamento: "pix",
+  }); // 10,00, 6,00 fiado
   await chamar("registrar_pagamento", { cliente: "Ana Paula", valor: 5, forma_pagamento: "dinheiro" });
   await chamar("definir_custo_fixo", { nome: "Gás", valor_mensal: 60 });
   const resp = await chamar("link_painel");
@@ -75,37 +81,46 @@ describe("painel", () => {
     const { token, chamar } = await negocioComDados();
     const r = await app.request(`/api/painel/${token}`);
     expect(r.status).toBe(200);
-    const d = await r.json();
+    const d = (await r.json()) as ResumoPainel;
     expect(d.negocio).toEqual({ nome: "Sial Gourmet", temPix: true, metaLucro: null });
     expect(d.hoje).toBe(hojeEm("America/Recife"));
     // vendas: 16,00 (Ana) + 10,00 (Bia); recebido: 4,00 na hora + 5,00 de pagamento
     expect(d.mes).toMatchObject({ receita: 2600, vendas: 2, recebido: 900, noFiado: 2200, fixos: 6000 });
     expect(d.fiado.total).toBe(1700); // Ana 11,00 + Bia 6,00
-    expect(d.fiado.devedores.map((x: any) => [x.nome, x.saldo])).toEqual(expect.arrayContaining([["Ana Paula", 1100], ["Bia", 600]]));
-    const ana = d.fiado.devedores.find((x: any) => x.nome === "Ana Paula");
+    expect(d.fiado.devedores.map((x) => [x.nome, x.saldo])).toEqual(
+      expect.arrayContaining([
+        ["Ana Paula", 1100],
+        ["Bia", 600],
+      ]),
+    );
+    const ana = d.fiado.devedores.find((x) => x.nome === "Ana Paula")!;
     expect(ana.limite).toBe(1000);
-    expect(ana.cobranca.link).toMatch(/^https:\/\/wa\.me\/5581999991234\?text=/);
-    expect(decodeURIComponent(ana.cobranca.link)).toContain("Total em aberto: *R$ 11,00*");
-    expect(ana.cobranca.texto).toContain("540511.00"); // Pix com o valor
-    expect(d.clientes.map((c: any) => c.nome)).toEqual(["Ana Paula", "Bia"]);
+    expect(ana.cobranca!.link).toMatch(/^https:\/\/wa\.me\/5581999991234\?text=/);
+    expect(decodeURIComponent(ana.cobranca!.link)).toContain("Total em aberto: *R$ 11,00*");
+    expect(ana.cobranca!.texto).toContain("540511.00"); // Pix com o valor
+    expect(d.clientes.map((c) => c.nome)).toEqual(["Ana Paula", "Bia"]);
     expect(d.produtos).toEqual([
       { id: expect.any(String), nome: "Bolo de pote", preco: 800, custo: 300 },
       { id: expect.any(String), nome: "Brigadeiro", preco: 250, custo: null },
     ]);
     // O resumo do conector diz o mesmo ponto de equilíbrio.
     const resumo = await chamar("resumo_do_mes");
-    expect(resumo).toContain(`Ponto de equilíbrio: ${(d.mes.pontoEquilibrio / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ")}`);
+    expect(resumo).toContain(
+      `Ponto de equilíbrio: ${(d.mes.pontoEquilibrio! / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\u00a0/g, " ")}`,
+    );
   });
 
   it("extrato de um cliente, e nada de cliente de outro negócio", async () => {
     const { token } = await negocioComDados();
-    const d = await (await app.request(`/api/painel/${token}`)).json();
-    const ana = d.clientes.find((c: any) => c.nome === "Ana Paula");
-    const e = await (await app.request(`/api/painel/${token}/clientes/${ana.id}`)).json();
+    const d = (await (await app.request(`/api/painel/${token}`)).json()) as ResumoPainel;
+    const ana = d.clientes.find((c) => c.nome === "Ana Paula")!;
+    const e = (await (await app.request(`/api/painel/${token}/clientes/${ana.id}`)).json()) as ExtratoPainel;
     expect(e.saldo).toBe(1100);
-    expect(e.abertos).toEqual([{ data: expect.any(String), itens: [expect.objectContaining({ nome: "Bolo de pote", qtd: 2 })], resta: 1100 }]);
-    expect(e.historico.map((h: any) => h.tipo)).toEqual(["pagamento", "compra"]);
-    expect(e.cobranca.texto).toContain("Oi, Ana!");
+    expect(e.abertos).toEqual([
+      { data: expect.any(String), itens: [expect.objectContaining({ nome: "Bolo de pote", qtd: 2 })], resta: 1100 },
+    ]);
+    expect(e.historico.map((h) => h.tipo)).toEqual(["pagamento", "compra"]);
+    expect(e.cobranca!.texto).toContain("Oi, Ana!");
 
     const outro = await criarNegocio(banco, "Outro");
     const tokOutro = await criarAcesso(banco, outro.id, { escopo: "painel", validadeDias: 30 });

@@ -1,119 +1,166 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { z } from "zod";
-import { transacao, type Banco } from "../../db/banco.js";
-import { listarProdutos } from "../../dominio/catalogo.js";
-import { criarCliente, type Cliente, type ItemCompra } from "../../dominio/livro.js";
-import { anotarPagamento, anotarVenda, clientePorId, dataDaOperacao, desfazerUltimo } from "../../dominio/operacoes.js";
-import { confirmacaoCompra, confirmacaoEstorno, confirmacaoPagamento } from "../../dominio/textos.js";
-import { Centavos, type ComNegocio, corpo, Data, Forma, Nome, nomeJaExiste, Recusou, semRodape, Telefone, telefoneOuErro, Uuid } from "./validacao.js";
+import { transacao, type Banco, type Conexao } from "../../db/banco.js";
+import { listarProdutos, type Produto } from "../../dominio/catalogo.js";
+import { clientePorId, criarCliente, nomeJaExiste, type Cliente } from "../../dominio/clientes.js";
+import type { ItemCompra } from "../../dominio/livro.js";
+import { anotarPagamento, anotarVenda, dataDaOperacao, desfazerUltimo, Recusou, type VendaAnotada } from "../../dominio/operacoes.js";
+import { confirmacaoCompra, confirmacaoEstorno, confirmacaoPagamento, semRodape } from "../../dominio/textos.js";
+import type { ComNegocio, RotaComNegocio } from "../comum.js";
+import {
+  Centavos,
+  DataOperacao,
+  FormaPagamento,
+  lerCorpoJson,
+  Nome,
+  responderRecusa,
+  Telefone,
+  telefoneOuErro,
+  Uuid,
+} from "./validacao.js";
+
+const ItemVenda = z.object({
+  produtoId: Uuid.optional(),
+  nome: Nome.optional(), // item avulso
+  quantidade: z.number().positive().max(10_000),
+  precoCentavos: Centavos.optional(), // obrigatório no avulso; no produto, substitui o preço do catálogo
+});
+type ItemVenda = z.infer<typeof ItemVenda>;
 
 const Venda = z.object({
   clienteId: Uuid.optional(),
   clienteNovo: z.object({ nome: Nome, telefone: Telefone.optional() }).optional(),
-  itens: z
-    .array(
-      z.object({
-        produtoId: Uuid.optional(),
-        nome: Nome.optional(), // item avulso
-        quantidade: z.number().positive().max(10_000),
-        precoCentavos: Centavos.optional(), // obrigatório no avulso; no produto, substitui o preço do catálogo
-      }),
-    )
-    .min(1)
-    .max(30),
+  itens: z.array(ItemVenda).min(1).max(30),
   totalCombinadoCentavos: Centavos.optional(),
   pagoCentavos: Centavos.optional(),
-  forma: Forma,
-  data: Data,
+  forma: FormaPagamento,
+  data: DataOperacao,
   confirmarRepeticao: z.boolean().optional(),
 });
-const Pagamento = z.object({ clienteId: Uuid, valorCentavos: Centavos.optional(), quitar: z.boolean().optional(), forma: Forma, data: Data });
+type Venda = z.infer<typeof Venda>;
 
-/** POST vendas, pagamentos e desfazer. */
+const Pagamento = z.object({
+  clienteId: Uuid,
+  valorCentavos: Centavos.optional(),
+  quitar: z.boolean().optional(),
+  forma: FormaPagamento,
+  data: DataOperacao,
+});
+type Pagamento = z.infer<typeof Pagamento>;
+
+const recusar = (mensagem: string): never => {
+  throw new Recusou({ motivo: "invalida", mensagem });
+};
+
+/**
+ * Item da venda a partir do pedido do painel. Lança Recusou se o produto sumiu do catálogo ou o avulso veio sem nome/preço.
+ *
+ *   itemDaVenda({ produtoId: bolo.id, quantidade: 2 }, catalogo) // { nome: "Bolo de pote", qtd: 2, precoCentavos: 800, ... }
+ */
+export function itemDaVenda(it: ItemVenda, catalogo: Map<string, Produto>): ItemCompra {
+  if (!it.produtoId) {
+    if (!it.nome || it.precoCentavos === undefined) return recusar("Item avulso precisa de nome e preço.");
+    return { nome: it.nome, qtd: it.quantidade, precoCentavos: it.precoCentavos, custoCentavos: null };
+  }
+  const p = catalogo.get(it.produtoId) ?? recusar("Um dos produtos não está mais no catálogo. Atualize a página.");
+  return {
+    produtoId: p.id,
+    nome: p.nome,
+    qtd: it.quantidade,
+    precoCentavos: it.precoCentavos ?? p.preco_centavos,
+    custoCentavos: p.custo_centavos,
+  };
+}
+
+/** A cliente escolhida, ou a nova (cadastrada aqui, dentro da transação da venda). */
+async function clienteDaVenda(t: Conexao, negocioId: string, v: Venda): Promise<Cliente> {
+  if (v.clienteId) return (await clientePorId(t, negocioId, v.clienteId)) ?? recusar("Cliente não encontrada.");
+  const novo = v.clienteNovo!;
+  if (await nomeJaExiste(t, negocioId, novo.nome)) return recusar(`Já existe cliente chamada "${novo.nome}". Escolha da lista.`);
+  const f = telefoneOuErro(novo.telefone);
+  if (!f.ok) return recusar(f.erro);
+  return criarCliente(t, negocioId, novo.nome, { telefone: f.valor });
+}
+
+async function venderNaTransacao(t: Conexao, negocioId: string, v: Venda, data: string): Promise<{ cli: Cliente; r: VendaAnotada }> {
+  const cli = await clienteDaVenda(t, negocioId, v);
+  const catalogo = new Map((await listarProdutos(t, negocioId)).map((p) => [p.id, p]));
+  const itens = v.itens.map((it) => itemDaVenda(it, catalogo));
+  const r = await anotarVenda(t, negocioId, {
+    cliente: cli,
+    itens,
+    totalCombinadoCentavos: v.totalCombinadoCentavos,
+    pagoCentavos: v.pagoCentavos,
+    forma: v.forma,
+    data,
+    confirmarRepeticao: v.confirmarRepeticao,
+    origem: "painel",
+  });
+  if (!r.ok) throw new Recusou(r);
+  return { cli, r };
+}
+
+/**
+ * POST vendas, pagamentos e desfazer.
+ *
+ *   montarVendas(app, banco, comNegocio);
+ */
 export function montarVendas(app: Hono, banco: Banco, comNegocio: ComNegocio): void {
-  app.post(
-    "/api/painel/:token/vendas",
-    comNegocio(async (c, neg) => {
-      const b = await corpo(c, Venda);
-      if (!b.ok) return c.json({ erro: b.erro }, 400);
-      const v = b.dados;
-      if (!v.clienteId === !v.clienteNovo) return c.json({ erro: "Escolha a cliente ou cadastre uma nova." }, 400);
-      const d = dataDaOperacao(neg.fuso, v.data);
-      if (!d.ok) return c.json({ erro: d.mensagem, motivo: d.motivo }, 422);
-      try {
-        const r = await transacao(banco, async (t) => {
-          let cli: Cliente | null;
-          if (v.clienteId) {
-            cli = await clientePorId(t, neg.id, v.clienteId);
-            if (!cli) throw new Recusou({ motivo: "invalida", mensagem: "Cliente não encontrada." });
-          } else {
-            const novo = v.clienteNovo!;
-            if (await nomeJaExiste(t, neg.id, novo.nome)) throw new Recusou({ motivo: "invalida", mensagem: `Já existe cliente chamada "${novo.nome}". Escolha da lista.` });
-            const f = telefoneOuErro(novo.telefone);
-            if (!f.ok) throw new Recusou({ motivo: "invalida", mensagem: f.erro });
-            cli = await criarCliente(t, neg.id, novo.nome, { telefone: f.fone ?? undefined });
-          }
-          const produtos = new Map((await listarProdutos(t, neg.id)).map((p) => [p.id, p]));
-          const itens: ItemCompra[] = [];
-          for (const it of v.itens) {
-            if (it.produtoId) {
-              const p = produtos.get(it.produtoId);
-              if (!p) throw new Recusou({ motivo: "invalida", mensagem: "Um dos produtos não está mais no catálogo. Atualize a página." });
-              itens.push({ produtoId: p.id, nome: p.nome, qtd: it.quantidade, precoCentavos: it.precoCentavos ?? p.preco_centavos, custoCentavos: p.custo_centavos });
-            } else {
-              if (!it.nome || it.precoCentavos === undefined) throw new Recusou({ motivo: "invalida", mensagem: "Item avulso precisa de nome e preço." });
-              itens.push({ nome: it.nome, qtd: it.quantidade, precoCentavos: it.precoCentavos, custoCentavos: null });
-            }
-          }
-          const r = await anotarVenda(t, neg.id, {
-            cliente: cli, itens, totalCombinadoCentavos: v.totalCombinadoCentavos, pagoCentavos: v.pagoCentavos, forma: v.forma, data: d.data,
-            confirmarRepeticao: v.confirmarRepeticao, origem: "painel",
-          });
-          if (!r.ok) throw new Recusou(r);
-          return { cli, r };
-        });
-        return c.json(
-          {
-            mensagem: semRodape(confirmacaoCompra(r.cli, r.r.lancamento, r.r.saldo)),
-            clienteId: r.cli.id,
-            saldo: r.r.saldo,
-            passouLimite: r.r.passouLimite,
-            clienteNova: Boolean(v.clienteNovo),
-          },
-          201,
-        );
-      } catch (e) {
-        if (e instanceof Recusou) return c.json({ erro: e.recusa.mensagem, motivo: e.recusa.motivo }, 422);
-        throw e;
-      }
-    }),
-  );
-
-  app.post(
-    "/api/painel/:token/pagamentos",
-    comNegocio(async (c, neg) => {
-      const b = await corpo(c, Pagamento);
-      if (!b.ok) return c.json({ erro: b.erro }, 400);
-      const p = b.dados;
-      const d = dataDaOperacao(neg.fuso, p.data);
-      if (!d.ok) return c.json({ erro: d.mensagem, motivo: d.motivo }, 422);
-      const r = await transacao(banco, async (t) => {
-        const cli = await clientePorId(t, neg.id, p.clienteId);
-        if (!cli) return null;
-        return { cli, r: await anotarPagamento(t, neg.id, { cliente: cli, valorCentavos: p.valorCentavos, quitar: p.quitar, forma: p.forma, data: d.data, origem: "painel" }) };
-      });
-      if (!r) return c.json({ erro: "Cliente não encontrada." }, 404);
-      if (!r.r.ok) return c.json({ erro: r.r.mensagem, motivo: r.r.motivo }, 422);
-      return c.json({ mensagem: semRodape(confirmacaoPagamento(r.cli, r.r.valor, r.r.saldo)), clienteId: r.cli.id, saldo: r.r.saldo }, 201);
-    }),
-  );
-
+  app.post("/api/painel/:token/vendas", comNegocio(rotaVenda(banco)));
+  app.post("/api/painel/:token/pagamentos", comNegocio(rotaPagamento(banco)));
   app.post(
     "/api/painel/:token/desfazer",
     comNegocio(async (c, neg) => {
       const r = await transacao(banco, (t) => desfazerUltimo(t, neg.id, "painel"));
-      if (!r.ok) return c.json({ erro: r.mensagem, motivo: r.motivo }, 422);
+      if (!r.ok) return responderRecusa(c, r);
       return c.json({ mensagem: confirmacaoEstorno(r.cliente, r.estornado, r.saldo), clienteId: r.cliente.id, saldo: r.saldo });
     }),
   );
+}
+
+function rotaVenda(banco: Banco): RotaComNegocio {
+  return async (c, neg) => {
+    const b = await lerCorpoJson(c, Venda);
+    if (!b.ok) return c.json({ erro: b.erro }, 400);
+    const v = b.valor;
+    if (!v.clienteId === !v.clienteNovo) return c.json({ erro: "Escolha a cliente ou cadastre uma nova." }, 400);
+    const d = dataDaOperacao(neg.fuso, v.data);
+    if (!d.ok) return responderRecusa(c, d);
+    try {
+      const { cli, r } = await transacao(banco, (t) => venderNaTransacao(t, neg.id, v, d.data));
+      const mensagem = semRodape(confirmacaoCompra(cli, r.lancamento, r.saldo));
+      return c.json(
+        { mensagem, clienteId: cli.id, saldo: r.saldo, passouLimite: r.passouLimite, clienteNova: Boolean(v.clienteNovo) },
+        201,
+      );
+    } catch (e) {
+      if (e instanceof Recusou) return responderRecusa(c, e.recusa);
+      throw e;
+    }
+  };
+}
+
+async function pagarNaTransacao(t: Conexao, c: Context, negocioId: string, p: Pagamento, data: string): Promise<Response> {
+  const cli = await clientePorId(t, negocioId, p.clienteId);
+  if (!cli) return c.json({ erro: "Cliente não encontrada." }, 404);
+  const r = await anotarPagamento(t, negocioId, {
+    cliente: cli,
+    valorCentavos: p.valorCentavos,
+    quitar: p.quitar,
+    forma: p.forma,
+    data,
+    origem: "painel",
+  });
+  if (!r.ok) return responderRecusa(c, r);
+  return c.json({ mensagem: semRodape(confirmacaoPagamento(cli, r.valor, r.saldo)), clienteId: cli.id, saldo: r.saldo }, 201);
+}
+
+function rotaPagamento(banco: Banco): RotaComNegocio {
+  return async (c, neg) => {
+    const b = await lerCorpoJson(c, Pagamento);
+    if (!b.ok) return c.json({ erro: b.erro }, 400);
+    const d = dataDaOperacao(neg.fuso, b.valor.data);
+    if (!d.ok) return responderRecusa(c, d);
+    return transacao(banco, (t) => pagarNaTransacao(t, c, neg.id, b.valor, d.data));
+  };
 }

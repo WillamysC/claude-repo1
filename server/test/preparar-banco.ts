@@ -8,7 +8,7 @@ import { criarBanco, migrar } from "../src/db/banco.js";
 const BASE = process.env.TEST_DATABASE_URL ?? "postgres://caderninho:caderninho@localhost:5432/caderninho";
 const NOME = "caderninho_teste";
 
-export default async function setup() {
+export default async function setup(): Promise<void> {
   const admin = new pg.Client({ connectionString: BASE });
   try {
     await admin.connect();
@@ -24,5 +24,5 @@ export default async function setup() {
   process.env.DATABASE_URL_TESTE = url.toString();
   const banco = criarBanco(url.toString());
   await migrar(banco);
-  await banco.end();
+  await banco.encerrar();
 }

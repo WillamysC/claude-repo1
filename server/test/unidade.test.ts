@@ -52,7 +52,13 @@ describe("ponto de equilíbrio (exemplo do vídeo)", () => {
     expect(r.unidadesPE).toBe(Math.ceil(31250 / Math.round(4000 / 14)));
   });
   it("item sem custo usa a margem dos outros e é sinalizado", () => {
-    const r = resultadoPeriodo([{ qtd: 1, precoCentavos: 1000, custoCentavos: 400 }, { qtd: 1, precoCentavos: 1000 }], 0);
+    const r = resultadoPeriodo(
+      [
+        { qtd: 1, precoCentavos: 1000, custoCentavos: 400 },
+        { qtd: 1, precoCentavos: 1000 },
+      ],
+      0,
+    );
     expect(r.margem).toBeCloseTo(0.6);
     expect(r.receitaSemCusto).toBe(1000);
     expect(r.custoVariavel).toBe(800);
@@ -65,10 +71,18 @@ describe("Pix copia e cola", () => {
   });
   it("reproduz o exemplo do manual do BR Code", () => {
     const p = pixCopiaECola({ chave: "123e4567-e12b-12d1-a456-426655440000", nome: "Fulano de Tal", cidade: "BRASILIA" });
-    expect(p).toBe("00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D");
+    expect(p).toBe(
+      "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D",
+    );
   });
   it("inclui valor, tira acentos e limita tamanhos", () => {
-    const p = pixCopiaECola({ chave: "dudus@exemplo.com", nome: "Dudus da Vila Conceição Ltda Ponto Com", cidade: "São Lourenço da Mata", valorCentavos: 1950, txid: "ana-19" });
+    const p = pixCopiaECola({
+      chave: "dudus@exemplo.com",
+      nome: "Dudus da Vila Conceição Ltda Ponto Com",
+      cidade: "São Lourenço da Mata",
+      valorCentavos: 1950,
+      txid: "ana-19",
+    });
     expect(p).toContain("540519.50");
     expect(p).toContain("5925Dudus da Vila Conceicao ");
     expect(p).toContain("6015Sao Lourenco da");
@@ -79,8 +93,18 @@ describe("Pix copia e cola", () => {
 
 describe("FIFO do fiado", () => {
   const l = (valor: number, data: string, tipo: Lancamento["tipo"] = "compra"): Lancamento => ({
-    id: data + valor, negocio_id: "n", cliente_id: "c", tipo, valor_centavos: valor, total_centavos: valor,
-    pago_na_hora_centavos: 0, itens: null, forma: null, ocorreu_em: data, estorna_id: null, criado_em: new Date(data),
+    id: data + valor,
+    negocio_id: "n",
+    cliente_id: "c",
+    tipo,
+    valor_centavos: valor,
+    total_centavos: valor,
+    pago_na_hora_centavos: 0,
+    itens: null,
+    forma: null,
+    ocorreu_em: data,
+    estorna_id: null,
+    criado_em: new Date(data),
   });
   it("abate o pagamento das compras mais antigas primeiro", () => {
     const a = abrirFIFO([l(2800, "2026-11-05"), l(2200, "2026-11-12"), l(-3050, "2026-11-15", "pagamento")]);
@@ -100,24 +124,63 @@ describe("webhook", () => {
 
   const payload = (phoneId: string, mensagens: object[]) => ({
     object: "whatsapp_business_account",
-    entry: [{ id: "1", changes: [{ field: "messages", value: { messaging_product: "whatsapp", metadata: { phone_number_id: phoneId, display_phone_number: "15550000000" }, contacts: [{ wa_id: "558199991234", profile: { name: "Dani" } }], messages: mensagens } }] }],
+    entry: [
+      {
+        id: "1",
+        changes: [
+          {
+            field: "messages",
+            value: {
+              messaging_product: "whatsapp",
+              metadata: { phone_number_id: phoneId, display_phone_number: "15550000000" },
+              contacts: [{ wa_id: "558199991234", profile: { name: "Dani" } }],
+              messages: mensagens,
+            },
+          },
+        ],
+      },
+    ],
   });
 
   it("extrai texto, áudio e botão; ignora outro número e status", () => {
     const ms = extrairMensagens(
       payload("PNID", [
         { from: "558199991234", id: "wamid.1", timestamp: "1763740000", type: "text", text: { body: "Ana levou 3" } },
-        { from: "558199991234", id: "wamid.2", timestamp: "1763740001", type: "audio", audio: { id: "MID", mime_type: "audio/ogg", voice: true } },
-        { from: "558199991234", id: "wamid.3", timestamp: "1763740002", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "op1", title: "Ana Paula" } } },
+        {
+          from: "558199991234",
+          id: "wamid.2",
+          timestamp: "1763740001",
+          type: "audio",
+          audio: { id: "MID", mime_type: "audio/ogg", voice: true },
+        },
+        {
+          from: "558199991234",
+          id: "wamid.3",
+          timestamp: "1763740002",
+          type: "interactive",
+          interactive: { type: "button_reply", button_reply: { id: "op1", title: "Ana Paula" } },
+        },
         { from: "558199991234", id: "wamid.4", timestamp: "1763740003", type: "sticker", sticker: { id: "x" } },
       ]),
       "PNID",
     );
-    expect(ms.map((m) => [m.tipo, m.conteudo ?? m.midiaId])).toEqual([["texto", "Ana levou 3"], ["audio", "MID"], ["botao", "op1"], ["outro", undefined]]);
+    expect(ms.map((m) => [m.tipo, m.conteudo ?? m.midiaId])).toEqual([
+      ["texto", "Ana levou 3"],
+      ["audio", "MID"],
+      ["botao", "op1"],
+      ["outro", undefined],
+    ]);
     expect(ms[0]!.nomePerfil).toBe("Dani");
     expect(ms[0]!.recebidaEm.getTime()).toBe(1763740000 * 1000);
-    expect(extrairMensagens(payload("OUTRO", [{ from: "1", id: "x", timestamp: "1", type: "text", text: { body: "oi" } }]), "PNID")).toEqual([]);
-    expect(extrairMensagens({ object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { statuses: [{}] } }] }] }, "PNID")).toEqual([]);
+    expect(
+      extrairMensagens(payload("OUTRO", [{ from: "1", id: "x", timestamp: "1", type: "text", text: { body: "oi" } }]), "PNID"),
+    ).toEqual([]);
+    expect(
+      extrairMensagens(
+        { object: "whatsapp_business_account", entry: [{ changes: [{ field: "messages", value: { statuses: [{}] } }] }] },
+        "PNID",
+      ),
+    ).toEqual([]);
     expect(extrairMensagens({ lixo: true }, "PNID")).toEqual([]);
   });
 

@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Banco } from "./db/banco.js";
+import type { Log } from "./log.js";
 import type { MensagemRecebida } from "./whatsapp/webhook.js";
 
 export interface MensagemFila {
@@ -15,7 +16,11 @@ export interface MensagemFila {
 
 const MAX_TENTATIVAS = 3;
 
-/** Grava a mensagem para processar depois. Devolve false se ela já tinha chegado (webhook repetido). */
+/**
+ * Grava a mensagem para processar depois. Devolve false se ela já tinha chegado (webhook repetido).
+ *
+ *   if (await enfileirar(banco, msg)) trabalhador.avisar();
+ */
 export async function enfileirar(banco: Banco, m: MensagemRecebida): Promise<boolean> {
   const r = await banco.query(
     `insert into mensagem (wa_message_id, wa_de, direcao, tipo, conteudo, midia_id, recebida_em)
@@ -29,6 +34,8 @@ export async function enfileirar(banco: Banco, m: MensagemRecebida): Promise<boo
 /**
  * Pega a próxima mensagem pendente. Mensagens da mesma pessoa saem em ordem e nunca duas ao mesmo tempo,
  * para "Ana levou 3" e logo depois "desfaz" não se cruzarem.
+ *
+ *   const m = await pegarProxima(banco); // null quando não há nada pronto
  */
 export async function pegarProxima(banco: Banco): Promise<MensagemFila | null> {
   const r = await banco.query<MensagemFila>(
@@ -48,15 +55,23 @@ export async function pegarProxima(banco: Banco): Promise<MensagemFila | null> {
   return r.rows[0] ?? null;
 }
 
+/**
+ * Marca a mensagem como resolvida (feita ou ignorada).
+ *
+ *   await concluir(banco, m.id, "feita", { negocioId: neg.id });
+ */
 export async function concluir(banco: Banco, id: string, status: "feita" | "ignorada", extra: { negocioId?: string } = {}): Promise<void> {
-  await banco.query("update mensagem set status = $2, negocio_id = coalesce($3, negocio_id), processada_em = now(), erro = null where id = $1", [
-    id,
-    status,
-    extra.negocioId ?? null,
-  ]);
+  await banco.query(
+    "update mensagem set status = $2, negocio_id = coalesce($3, negocio_id), processada_em = now(), erro = null where id = $1",
+    [id, status, extra.negocioId ?? null],
+  );
 }
 
-/** Erro: volta para a fila até MAX_TENTATIVAS, com espera crescente (10 s, 40 s), depois fica marcada como erro para olhar à mão. */
+/**
+ * Erro: volta para a fila até MAX_TENTATIVAS, com espera crescente (10 s, 40 s), depois fica marcada como erro para olhar à mão.
+ *
+ *   const r = await falhar(banco, m, e, true); // "repetir" | "desistir"
+ */
 export async function falhar(banco: Banco, m: MensagemFila, erro: unknown, temporario: boolean): Promise<"repetir" | "desistir"> {
   const repetir = temporario && m.tentativas < MAX_TENTATIVAS;
   await banco.query(
@@ -64,12 +79,30 @@ export async function falhar(banco: Banco, m: MensagemFila, erro: unknown, tempo
             tentar_depois = case when $2 = 'pendente' then now() + make_interval(secs => $4) else null end,
             processada_em = case when $2 = 'erro' then now() else null end
       where id = $1`,
-    [m.id, repetir ? "pendente" : "erro", String(erro instanceof Error ? erro.message : erro).slice(0, 2000), 10 * 4 ** (m.tentativas - 1)],
+    [
+      m.id,
+      repetir ? "pendente" : "erro",
+      String(erro instanceof Error ? erro.message : erro).slice(0, 2000),
+      esperaAntesDeRepetir(m.tentativas),
+    ],
   );
   return repetir ? "repetir" : "desistir";
 }
 
-/** Se o processo caiu no meio, devolve para a fila o que ficou "processando". */
+/**
+ * Segundos de espera antes da próxima tentativa: 10, 40, 160...
+ *
+ *   esperaAntesDeRepetir(2) // 40
+ */
+export function esperaAntesDeRepetir(tentativas: number): number {
+  return 10 * 4 ** (tentativas - 1);
+}
+
+/**
+ * Se o processo caiu no meio, devolve para a fila o que ficou "processando".
+ *
+ *   const n = await recuperarTravadas(banco);
+ */
 export async function recuperarTravadas(banco: Banco, minutos = 5): Promise<number> {
   const r = await banco.query(
     "update mensagem set status = 'pendente' where status = 'processando' and direcao = 'entrada' and criado_em < now() - make_interval(mins => $1)",
@@ -78,7 +111,18 @@ export async function recuperarTravadas(banco: Banco, minutos = 5): Promise<numb
   return r.rowCount ?? 0;
 }
 
-export async function registrarSaida(banco: Banco, para: string, texto: string, waMessageId: string | undefined, negocioId?: string): Promise<void> {
+/**
+ * Guarda a resposta enviada (o "já respondeu antes?" do processador olha aqui).
+ *
+ *   await registrarSaida(banco, m.wa_de, texto, idDaMeta, neg.id);
+ */
+export async function registrarSaida(
+  banco: Banco,
+  para: string,
+  texto: string,
+  waMessageId: string | undefined,
+  negocioId?: string,
+): Promise<void> {
   await banco.query(
     `insert into mensagem (wa_message_id, wa_de, direcao, tipo, conteudo, status, recebida_em, negocio_id, processada_em)
      values ($1, $2, 'saida', 'texto', $3, 'feita', now(), $4, now())
@@ -88,6 +132,13 @@ export async function registrarSaida(banco: Banco, para: string, texto: string, 
 }
 
 export type Processador = (m: MensagemFila) => Promise<void>;
+
+export interface OpcoesTrabalhador {
+  intervaloMs?: number;
+  log?: Log;
+  /** Erro temporário volta para a fila; definitivo vira "erro". Padrão: tudo é temporário. */
+  ehTemporario?: (e: unknown) => boolean;
+}
 
 /**
  * Laço que consome a fila. Acorda na hora quando chega mensagem (avisar()) e,
@@ -101,7 +152,7 @@ export class Trabalhador {
   constructor(
     private readonly banco: Banco,
     private readonly processar: Processador,
-    private readonly opts: { intervaloMs?: number; log?: (m: string, e?: unknown) => void; ehTemporario?: (e: unknown) => boolean } = {},
+    private readonly opts: OpcoesTrabalhador = {},
   ) {}
 
   avisar(): void {
@@ -123,19 +174,19 @@ export class Trabalhador {
   async drenar(): Promise<number> {
     let n = 0;
     for (let m = await pegarProxima(this.banco); m; m = await pegarProxima(this.banco)) {
-      await this.um(m);
+      await this.processarUma(m);
       n++;
     }
     return n;
   }
 
-  private async um(m: MensagemFila): Promise<void> {
+  private async processarUma(m: MensagemFila): Promise<void> {
     try {
       await this.processar(m);
     } catch (e) {
       const temporario = this.opts.ehTemporario?.(e) ?? true;
-      const r = await falhar(this.banco, m, e, temporario);
-      this.opts.log?.(`mensagem ${m.wa_message_id}: erro (${r})`, e);
+      const desfecho = await falhar(this.banco, m, e, temporario);
+      this.opts.log?.("mensagem com erro", { waMessageId: m.wa_message_id, desfecho, erro: e });
     }
   }
 
@@ -144,17 +195,22 @@ export class Trabalhador {
       try {
         await this.drenar();
       } catch (e) {
-        this.opts.log?.("fila: erro ao ler o banco", e);
+        this.opts.log?.("fila: erro ao ler o banco", { erro: e });
       }
-      if (this.parado) break;
-      await new Promise<void>((ok) => {
-        const t = setTimeout(fim, this.opts.intervaloMs ?? 2000);
-        this.sinal.once("acorda", fim);
-        function fim() {
-          clearTimeout(t);
-          ok();
-        }
-      });
+      if (!this.parado) await this.esperar();
     }
+  }
+
+  /** Dorme até o próximo aviso ou até `intervaloMs`, o que vier primeiro. */
+  private esperar(): Promise<void> {
+    return new Promise<void>((acordar) => {
+      const fim = (): void => {
+        clearTimeout(t);
+        this.sinal.off("acorda", fim);
+        acordar();
+      };
+      const t = setTimeout(fim, this.opts.intervaloMs ?? 2000);
+      this.sinal.once("acorda", fim);
+    });
   }
 }

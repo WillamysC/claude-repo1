@@ -1,34 +1,78 @@
 import { z } from "zod";
-import { listarProdutos, removerProduto, resolverProduto, salvarProduto } from "../../dominio/catalogo.js";
+import type { Banco } from "../../db/banco.js";
+import { listarProdutos, margemPct, removerProduto, resolverProduto, salvarProduto, type Produto } from "../../dominio/catalogo.js";
 import { brl } from "../../dominio/dinheiro.js";
-import { type Contexto, nada, ok, Reais, reais } from "./comum.js";
+import { centavosOpcionais, type Contexto, naoAnotado, Reais, type Resposta, responderTexto } from "./comum.js";
+
+/**
+ * "custo R$ 0,85 · margem R$ 1,65 por unidade (66%)", ou vazio sem custo.
+ *
+ *   textoCustoEMargem(dudu) // " · custo R$ 0,85 · margem R$ 1,65 por unidade (66%)"
+ */
+export function textoCustoEMargem(p: Produto): string {
+  if (p.custo_centavos == null) return "";
+  const margem = p.preco_centavos > 0 ? ` · margem ${brl(p.preco_centavos - p.custo_centavos)} por unidade (${margemPct(p)}%)` : "";
+  return ` · custo ${brl(p.custo_centavos)}${margem}`;
+}
+
+/**
+ * Linha do catálogo para o chat.
+ *
+ *   linhaCatalogo(dudu) // "- Dudu: R$ 2,50 · custo R$ 0,85 · margem 66%"
+ */
+export function linhaCatalogo(p: Produto): string {
+  const custo = p.custo_centavos == null ? " · custo não informado" : ` · custo ${brl(p.custo_centavos)} · margem ${margemPct(p)}%`;
+  return `- ${p.nome}: ${brl(p.preco_centavos)}${custo}`;
+}
 
 /** Catálogo de produtos. */
-export function registrarCatalogo({ s, banco, neg }: Contexto): void {
+export function registrarCatalogo(ctx: Contexto): void {
+  registrarSalvarProduto(ctx);
+  registrarRemoverProduto(ctx);
+  registrarListarProdutos(ctx);
+}
+
+const EntradaSalvarProduto = {
+  nome: z.string().min(1).max(80),
+  preco: Reais.optional().describe("Preço de venda por unidade, em reais"),
+  custo: Reais.optional().describe("Quanto custa fazer/comprar uma unidade: ingredientes, embalagem, gás, taxa da maquininha"),
+  apelidos: z.array(z.string().min(1).max(40)).max(10).optional(),
+};
+
+async function salvarPeloChat(banco: Banco, negocioId: string, a: z.infer<z.ZodObject<typeof EntradaSalvarProduto>>): Promise<Resposta> {
+  const dados = {
+    nome: a.nome,
+    precoCentavos: centavosOpcionais(a.preco),
+    custoCentavos: centavosOpcionais(a.custo),
+    apelidos: a.apelidos,
+  };
+  const { produto: p, criado } = await salvarProduto(banco, negocioId, dados);
+  return responderTexto(
+    `✅ ${criado ? "Produto cadastrado" : "Produto atualizado"}: ${p.nome} · ${brl(p.preco_centavos)}${textoCustoEMargem(p)}`,
+  );
+}
+
+function registrarSalvarProduto({ s, banco, neg }: Contexto): void {
   s.registerTool(
     "salvar_produto",
     {
       title: "Cadastrar ou alterar produto",
-      description: "Cadastra um produto com preço (e custo por unidade, opcional) ou altera um existente pelo nome. O custo permite calcular margem e lucro.",
-      inputSchema: {
-        nome: z.string().min(1).max(80),
-        preco: Reais.optional().describe("Preço de venda por unidade, em reais"),
-        custo: Reais.optional().describe("Quanto custa fazer/comprar uma unidade: ingredientes, embalagem, gás, taxa da maquininha"),
-        apelidos: z.array(z.string().min(1).max(40)).max(10).optional(),
-      },
+      description:
+        "Cadastra um produto com preço (e custo por unidade, opcional) ou altera um existente pelo nome. O custo permite calcular margem e lucro.",
+      inputSchema: EntradaSalvarProduto,
       annotations: { idempotentHint: true },
     },
-    async (a) => {
+    async (a): Promise<Resposta> => {
       try {
-        const { produto: p, criado } = await salvarProduto(banco, neg.id, { nome: a.nome, precoCentavos: a.preco === undefined ? undefined : reais(a.preco), custoCentavos: a.custo === undefined ? undefined : reais(a.custo), apelidos: a.apelidos });
-        const m = p.custo_centavos != null && p.preco_centavos > 0 ? ` · margem ${brl(p.preco_centavos - p.custo_centavos)} por unidade (${Math.round(((p.preco_centavos - p.custo_centavos) / p.preco_centavos) * 100)}%)` : "";
-        return ok(`✅ ${criado ? "Produto cadastrado" : "Produto atualizado"}: ${p.nome} · ${brl(p.preco_centavos)}${p.custo_centavos != null ? ` · custo ${brl(p.custo_centavos)}` : ""}${m}`);
+        return await salvarPeloChat(banco, neg.id, a);
       } catch (e) {
-        return nada(e instanceof Error ? e.message : String(e));
+        return naoAnotado(e instanceof Error ? e.message : String(e));
       }
     },
   );
+}
 
+function registrarRemoverProduto({ s, banco, neg }: Contexto): void {
   s.registerTool(
     "remover_produto",
     {
@@ -37,14 +81,17 @@ export function registrarCatalogo({ s, banco, neg }: Contexto): void {
       inputSchema: { produto: z.string().min(1).max(80) },
       annotations: { destructiveHint: true },
     },
-    async ({ produto }) => {
+    async ({ produto }): Promise<Resposta> => {
       const r = await resolverProduto(banco, neg.id, produto);
-      if (r.tipo !== "unico") return nada(r.tipo === "ambiguo" ? `Qual destes? ${r.opcoes.map((o) => o.nome).join(", ")}` : `Produto "${produto}" não encontrado.`);
+      if (r.tipo === "ambiguo") return naoAnotado(`Qual destes? ${r.opcoes.map((o) => o.nome).join(", ")}`);
+      if (r.tipo === "nenhum") return naoAnotado(`Produto "${produto}" não encontrado.`);
       await removerProduto(banco, neg.id, r.item.id);
-      return ok(`✅ ${r.item.nome} saiu do catálogo.`);
+      return responderTexto(`✅ ${r.item.nome} saiu do catálogo.`);
     },
   );
+}
 
+function registrarListarProdutos({ s, banco, neg }: Contexto): void {
   s.registerTool(
     "listar_produtos",
     {
@@ -53,14 +100,10 @@ export function registrarCatalogo({ s, banco, neg }: Contexto): void {
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async () => {
+    async (): Promise<Resposta> => {
       const ps = await listarProdutos(banco, neg.id);
-      if (!ps.length) return ok("Catálogo vazio. Cadastre com salvar_produto (nome e preço).");
-      return ok(
-        ps
-          .map((p) => `- ${p.nome}: ${brl(p.preco_centavos)}` + (p.custo_centavos == null ? " · custo não informado" : ` · custo ${brl(p.custo_centavos)} · margem ${p.preco_centavos > 0 ? Math.round(((p.preco_centavos - p.custo_centavos) / p.preco_centavos) * 100) : 0}%`))
-          .join("\n"),
-      );
+      if (!ps.length) return responderTexto("Catálogo vazio. Cadastre com salvar_produto (nome e preço).");
+      return responderTexto(ps.map(linhaCatalogo).join("\n"));
     },
   );
 }

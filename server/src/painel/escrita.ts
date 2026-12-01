@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import type { Banco } from "../db/banco.js";
 import { montarClientes } from "./escrita/clientes.js";
 import { montarVendas } from "./escrita/vendas.js";
-import type { ComNegocio } from "./escrita/validacao.js";
+import type { ComNegocio } from "./comum.js";
 
 /**
  * Painel: rotas que gravam. Mesmas regras do conector (src/dominio/operacoes.ts), mas o painel já manda ids,
@@ -16,6 +16,8 @@ import type { ComNegocio } from "./escrita/validacao.js";
  *   POST  /api/painel/<token>/desfazer
  *   POST  /api/painel/<token>/clientes
  *   PATCH /api/painel/<token>/clientes/<id>
+ *
+ *   montarEscrita(app, banco, criarComNegocio(banco, log));
  */
 export function montarEscrita(app: Hono, banco: Banco, comNegocio: ComNegocio): void {
   montarVendas(app, banco, comNegocio);

@@ -1,6 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { transacao, type Banco, type Conexao } from "../db/banco.js";
-import type { Negocio } from "../dominio/livro.js";
+import type { Negocio } from "../dominio/negocio.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
 import type { Contexto } from "./ferramentas/comum.js";
@@ -26,6 +26,8 @@ Regras:
 /**
  * Monta o servidor MCP de UM negócio, com todas as ferramentas.
  * As ferramentas ficam em ./ferramentas/, um arquivo por assunto.
+ *
+ *   const servidor = criarServidorMcp(banco, neg, { urlBase: "https://caderninho.exemplo" });
  */
 export function criarServidorMcp(banco: Banco, neg: Negocio, opts: { urlBase?: string } = {}): McpServer {
   const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: INSTRUCOES });

@@ -1,11 +1,17 @@
 import type { Hono } from "hono";
 import { z } from "zod";
-import { transacao, type Banco } from "../../db/banco.js";
-import { criarCliente } from "../../dominio/livro.js";
-import { clientePorId } from "../../dominio/operacoes.js";
-import { Centavos, type ComNegocio, corpo, Endereco, Nome, nomeJaExiste, Observacao, Telefone, telefoneOuErro } from "./validacao.js";
+import { transacao, type Banco, type Conexao } from "../../db/banco.js";
+import { atualizarCliente, clientePorId, criarCliente, nomeJaExiste, type Cliente, type DadosCliente } from "../../dominio/clientes.js";
+import type { ComNegocio, RotaComNegocio } from "../comum.js";
+import { Centavos, Endereco, lerCorpoJson, Nome, Observacao, Telefone, telefoneOuErro } from "./validacao.js";
 
-const NovoCliente = z.object({ nome: Nome, telefone: Telefone.optional(), endereco: Endereco.optional(), observacao: Observacao.optional(), limiteCentavos: Centavos.optional() });
+const NovoCliente = z.object({
+  nome: Nome,
+  telefone: Telefone.optional(),
+  endereco: Endereco.optional(),
+  observacao: Observacao.optional(),
+  limiteCentavos: Centavos.optional(),
+});
 const EdicaoCliente = z.object({
   nome: Nome.optional(),
   telefone: Telefone.nullable().optional(),
@@ -13,62 +19,74 @@ const EdicaoCliente = z.object({
   observacao: Observacao.nullable().optional(),
   limiteCentavos: Centavos.nullable().optional(),
 });
+type EdicaoCliente = z.infer<typeof EdicaoCliente>;
 
-/** POST clientes (cadastrar) e PATCH clientes/<id> (editar). */
+type DesfechoEdicao = "ok" | "nao_encontrada" | "nome_repetido";
+
+/**
+ * Edição do painel → campos do domínio. Telefone já normalizado; null apaga.
+ *
+ *   dadosDaEdicao({ telefone: null, limiteCentavos: 3000 }, null) // { telefone: null, limiteCentavos: 3000, ... }
+ */
+export function dadosDaEdicao(e: EdicaoCliente, fone: string | null): DadosCliente {
+  return {
+    nome: e.nome,
+    telefone: e.telefone === undefined ? undefined : fone,
+    limiteCentavos: e.limiteCentavos,
+    endereco: e.endereco,
+    observacao: e.observacao,
+  };
+}
+
+async function cadastrar(t: Conexao, negocioId: string, n: z.infer<typeof NovoCliente>, fone: string | null): Promise<Cliente | null> {
+  if (await nomeJaExiste(t, negocioId, n.nome)) return null;
+  return criarCliente(t, negocioId, n.nome, {
+    telefone: fone,
+    limiteCentavos: n.limiteCentavos,
+    endereco: n.endereco,
+    observacao: n.observacao,
+  });
+}
+
+async function editar(t: Conexao, negocioId: string, clienteId: string, dados: DadosCliente): Promise<DesfechoEdicao> {
+  const cli = await clientePorId(t, negocioId, clienteId);
+  if (!cli) return "nao_encontrada";
+  if (dados.nome && (await nomeJaExiste(t, negocioId, dados.nome, cli.id))) return "nome_repetido";
+  await atualizarCliente(t, cli.id, dados);
+  return "ok";
+}
+
+/**
+ * POST clientes (cadastrar) e PATCH clientes/<id> (editar).
+ *
+ *   montarClientes(app, banco, comNegocio);
+ */
 export function montarClientes(app: Hono, banco: Banco, comNegocio: ComNegocio): void {
-  app.post(
-    "/api/painel/:token/clientes",
-    comNegocio(async (c, neg) => {
-      const b = await corpo(c, NovoCliente);
-      if (!b.ok) return c.json({ erro: b.erro }, 400);
-      const n = b.dados;
-      const f = telefoneOuErro(n.telefone);
-      if (!f.ok) return c.json({ erro: f.erro }, 400);
-      const cli = await transacao(banco, async (t) => {
-        if (await nomeJaExiste(t, neg.id, n.nome)) return null;
-        const cli = await criarCliente(t, neg.id, n.nome, { telefone: f.fone ?? undefined });
-        await t.query("update cliente set limite_centavos = $2, endereco = nullif($3, ''), observacao = nullif($4, '') where id = $1", [
-          cli.id,
-          n.limiteCentavos || null,
-          n.endereco ?? null,
-          n.observacao ?? null,
-        ]);
-        return cli;
-      });
-      if (!cli) return c.json({ erro: `Já existe cliente chamada "${n.nome}".` }, 409);
-      return c.json({ mensagem: `✅ Cliente cadastrada: ${cli.nome}`, clienteId: cli.id }, 201);
-    }),
-  );
+  app.post("/api/painel/:token/clientes", comNegocio(rotaCadastro(banco)));
+  app.patch("/api/painel/:token/clientes/:id", comNegocio(rotaEdicao(banco)));
+}
 
-  app.patch(
-    "/api/painel/:token/clientes/:id",
-    comNegocio(async (c, neg) => {
-      const b = await corpo(c, EdicaoCliente);
-      if (!b.ok) return c.json({ erro: b.erro }, 400);
-      const e = b.dados;
-      const f = telefoneOuErro(e.telefone);
-      if (!f.ok) return c.json({ erro: f.erro }, 400);
-      const r = await transacao(banco, async (t) => {
-        const cli = await clientePorId(t, neg.id, c.req.param("id") ?? "");
-        if (!cli) return "nao_encontrada" as const;
-        if (e.nome && (await nomeJaExiste(t, neg.id, e.nome, cli.id))) return "nome_repetido" as const;
-        await t.query(
-          `update cliente set nome = coalesce($2, nome),
-                  telefone = case when $3::boolean then $4 else telefone end,
-                  limite_centavos = case when $5::boolean then $6 else limite_centavos end,
-                  endereco = case when $7::boolean then nullif($8, '') else endereco end,
-                  observacao = case when $9::boolean then nullif($10, '') else observacao end
-            where id = $1`,
-          [
-            cli.id, e.nome ?? null, e.telefone !== undefined, f.fone, e.limiteCentavos !== undefined, e.limiteCentavos || null,
-            e.endereco !== undefined, e.endereco ?? null, e.observacao !== undefined, e.observacao ?? null,
-          ],
-        );
-        return "ok" as const;
-      });
-      if (r === "nao_encontrada") return c.json({ erro: "Cliente não encontrada." }, 404);
-      if (r === "nome_repetido") return c.json({ erro: `Já existe cliente chamada "${e.nome}".` }, 409);
-      return c.json({ mensagem: "✅ Cliente atualizada." });
-    }),
-  );
+function rotaCadastro(banco: Banco): RotaComNegocio {
+  return async (c, neg) => {
+    const b = await lerCorpoJson(c, NovoCliente);
+    if (!b.ok) return c.json({ erro: b.erro }, 400);
+    const f = telefoneOuErro(b.valor.telefone);
+    if (!f.ok) return c.json({ erro: f.erro }, 400);
+    const cli = await transacao(banco, (t) => cadastrar(t, neg.id, b.valor, f.valor));
+    if (!cli) return c.json({ erro: `Já existe cliente chamada "${b.valor.nome}".` }, 409);
+    return c.json({ mensagem: `✅ Cliente cadastrada: ${cli.nome}`, clienteId: cli.id }, 201);
+  };
+}
+
+function rotaEdicao(banco: Banco): RotaComNegocio {
+  return async (c, neg) => {
+    const b = await lerCorpoJson(c, EdicaoCliente);
+    if (!b.ok) return c.json({ erro: b.erro }, 400);
+    const f = telefoneOuErro(b.valor.telefone);
+    if (!f.ok) return c.json({ erro: f.erro }, 400);
+    const r = await transacao(banco, (t) => editar(t, neg.id, c.req.param("id") ?? "", dadosDaEdicao(b.valor, f.valor)));
+    if (r === "nao_encontrada") return c.json({ erro: "Cliente não encontrada." }, 404);
+    if (r === "nome_repetido") return c.json({ erro: `Já existe cliente chamada "${b.valor.nome}".` }, 409);
+    return c.json({ mensagem: "✅ Cliente atualizada." });
+  };
 }

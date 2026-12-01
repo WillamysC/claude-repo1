@@ -1,22 +1,23 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { criarAcesso, criarNegocio, revogarAcessos } from "../src/acesso.js";
+import { criarAcesso, revogarAcessos } from "../src/acesso.js";
 import { criarApp } from "../src/app.js";
-import { criarBanco } from "../src/db/banco.js";
-import { hojeEm } from "../src/dominio/catalogo.js";
+import { criarNegocio } from "../src/dominio/negocio.js";
+import { contarLinhas, criarBancoDeTeste, limparBanco } from "./apoio/banco-de-teste.js";
+import { hojeEm } from "../src/dominio/datas.js";
+import { criarLogJson } from "../src/log.js";
+import { SaidaLogFalsa } from "./apoio/falsos.js";
 
-const banco = criarBanco(process.env.DATABASE_URL_TESTE ?? "postgres://caderninho:caderninho@localhost:5432/caderninho_teste");
-afterAll(() => banco.end());
-beforeEach(async () => {
-  await banco.query("truncate negocio, mensagem, acesso cascade");
-});
+const banco = criarBancoDeTeste();
+afterAll(() => banco.encerrar());
+beforeEach(() => limparBanco(banco));
 
 const app = criarApp({ banco });
 
 async function conectar(token: string) {
   const transporte = new StreamableHTTPClientTransport(new URL(`http://caderninho.test/mcp/${token}`), {
-    fetch: (url, init) => app.request(url.toString(), init as RequestInit),
+    fetch: async (url, init) => app.request(url.toString(), init),
   });
   const cliente = new Client({ name: "teste", version: "1" });
   await cliente.connect(transporte);
@@ -42,15 +43,32 @@ describe("conector MCP", () => {
 
   it("aceita o link com barra no final e registra a chamada sem expor o código", async () => {
     const { token } = await novoNegocio();
-    const linhas: string[] = [];
-    const appLog = criarApp({ banco, log: (m) => linhas.push(m) });
-    const corpo = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
-    const r = await appLog.request(`/mcp/${token}/`, { method: "POST", body: corpo, headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "user-agent": "Claude-User" } });
+    const saida = new SaidaLogFalsa();
+    const appLog = criarApp({ banco, log: criarLogJson(saida) });
+    const corpo = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } },
+    });
+    const r = await appLog.request(`/mcp/${token}/`, {
+      method: "POST",
+      body: corpo,
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "user-agent": "Claude-User" },
+    });
     expect(r.status).toBe(200);
     await appLog.request("/ping");
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]).toMatch(new RegExp(`^POST /mcp/${token.slice(0, 4)}… → 200 \\(\\d+ ms\\) Claude-User$`));
-    expect(linhas[0]).not.toContain(token);
+    expect(saida.objetos).toHaveLength(1);
+    expect(saida.objetos[0]).toMatchObject({
+      nivel: "info",
+      mensagem: "requisição",
+      metodo: "POST",
+      caminho: `/mcp/${token.slice(0, 4)}…`,
+      status: 200,
+      agente: "Claude-User",
+    });
+    expect(saida.objetos[0]!.duracaoMs).toEqual(expect.any(Number));
+    expect(saida.linhas[0]).not.toContain(token);
   });
 
   it("anuncia as ferramentas e as instruções", async () => {
@@ -58,9 +76,22 @@ describe("conector MCP", () => {
     const { cliente } = await conectar(token);
     const nomes = (await cliente.listTools()).tools.map((t) => t.name).sort();
     expect(nomes).toEqual([
-      "buscar_clientes", "cadastrar_cliente", "configurar_negocio", "consultar_cliente", "definir_custo_fixo", "desfazer_ultimo",
-      "gerar_cobranca", "link_painel", "listar_devedores", "listar_produtos", "registrar_pagamento", "registrar_venda", "remover_produto",
-      "resumo_do_mes", "salvar_produto", "simular_preco",
+      "buscar_clientes",
+      "cadastrar_cliente",
+      "configurar_negocio",
+      "consultar_cliente",
+      "definir_custo_fixo",
+      "desfazer_ultimo",
+      "gerar_cobranca",
+      "link_painel",
+      "listar_devedores",
+      "listar_produtos",
+      "registrar_pagamento",
+      "registrar_venda",
+      "remover_produto",
+      "resumo_do_mes",
+      "salvar_produto",
+      "simular_preco",
     ]);
     const leitura = (await cliente.listTools()).tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name);
     expect(leitura).toContain("listar_devedores");
@@ -73,7 +104,9 @@ describe("conector MCP", () => {
     const { chamar } = await conectar(token);
     const hoje = hojeEm(negocio.fuso);
 
-    expect(await chamar("configurar_negocio", { pix_chave: "dudus@exemplo.com", pix_nome: "Maria Dudus", pix_cidade: "Recife" })).toContain("Pix: dudus@exemplo.com");
+    expect(await chamar("configurar_negocio", { pix_chave: "dudus@exemplo.com", pix_nome: "Maria Dudus", pix_cidade: "Recife" })).toContain(
+      "Pix: dudus@exemplo.com",
+    );
     expect(await chamar("salvar_produto", { nome: "Dudu de morango", preco: 2.5, custo: 0.85 })).toBe(
       "✅ Produto cadastrado: Dudu de morango · R$ 2,50 · custo R$ 0,85 · margem R$ 1,65 por unidade (66%)",
     );
@@ -95,16 +128,32 @@ describe("conector MCP", () => {
     expect(t).toContain("Cliente nova cadastrada");
 
     // "Ana" acha a Ana Paula pelo primeiro nome.
-    t = await chamar("registrar_venda", { cliente: "ana", itens: [{ produto: "ninho", quantidade: 2 }], pago_agora: 2, forma_pagamento: "pix" });
+    t = await chamar("registrar_venda", {
+      cliente: "ana",
+      itens: [{ produto: "ninho", quantidade: 2 }],
+      pago_agora: 2,
+      forma_pagamento: "pix",
+    });
     expect(t).toContain("✅ Ana Paula: 2 Dudu de leite ninho, R$ 6,00, pagou R$ 2,00, R$ 4,00 no fiado.");
     expect(t).toContain("deve R$ 11,50");
 
     // Mesma venda de novo em seguida: suspeita de repetição.
-    t = await chamar("registrar_venda", { cliente: "Ana", itens: [{ produto: "ninho", quantidade: 2 }], pago_agora: 2, forma_pagamento: "pix" });
+    t = await chamar("registrar_venda", {
+      cliente: "Ana",
+      itens: [{ produto: "ninho", quantidade: 2 }],
+      pago_agora: 2,
+      forma_pagamento: "pix",
+    });
     expect(t).toMatch(/^NADA FOI ANOTADO\. Uma venda igual/);
 
     // Produto ambíguo e produto sem preço.
-    t = await chamar("registrar_venda", { cliente: "Ana", itens: [{ produto: "dudu", quantidade: 1 }, { produto: "açaí", quantidade: 1 }] });
+    t = await chamar("registrar_venda", {
+      cliente: "Ana",
+      itens: [
+        { produto: "dudu", quantidade: 1 },
+        { produto: "açaí", quantidade: 1 },
+      ],
+    });
     expect(t).toContain('"dudu" pode ser: Dudu de leite ninho (R$ 3,00), Dudu de morango (R$ 2,50)');
     expect(t).toContain('"açaí" não está no catálogo');
 
@@ -115,7 +164,13 @@ describe("conector MCP", () => {
     expect(t).toContain("Ana Beatriz (tel. 5581988887777)");
 
     // Telefone, endereço e observação da Ana Paula.
-    t = await chamar("cadastrar_cliente", { nome: "ana paula", telefone: "81 99999-1234", apelidos: ["Aninha"], endereco: "Rua 7", observacao: "Paga dia 5" });
+    t = await chamar("cadastrar_cliente", {
+      nome: "ana paula",
+      telefone: "81 99999-1234",
+      apelidos: ["Aninha"],
+      endereco: "Rua 7",
+      observacao: "Paga dia 5",
+    });
     expect(t).toContain("Ana Paula (tel. 5581999991234) · Rua 7 [id:");
     expect(t).toContain("Observação: Paga dia 5");
     t = await chamar("registrar_pagamento", { cliente: "Aninha", valor: 5, forma_pagamento: "dinheiro" });
@@ -170,8 +225,10 @@ describe("conector MCP", () => {
     await ca.chamar("cadastrar_cliente", { nome: "Josué" });
     await ca.chamar("salvar_produto", { nome: "Dudu", preco: 2 });
     expect(await cb.chamar("buscar_clientes")).toBe("Nenhum cliente cadastrado ainda.");
-    expect(await cb.chamar("registrar_venda", { cliente: "Josué", itens: [{ produto: "Dudu", quantidade: 1 }] })).toMatch(/^NADA FOI ANOTADO/);
-    const josue = (await banco.query("select id from cliente where nome = 'Josué'")).rows[0].id as string;
+    expect(await cb.chamar("registrar_venda", { cliente: "Josué", itens: [{ produto: "Dudu", quantidade: 1 }] })).toMatch(
+      /^NADA FOI ANOTADO/,
+    );
+    const josue = (await banco.query<{ id: string }>("select id from cliente where nome = 'Josué'")).rows[0]!.id;
     // Nem pelo id.
     expect(await cb.chamar("consultar_cliente", { cliente: josue })).toMatch(/Não achei/);
   });
@@ -181,11 +238,18 @@ describe("conector MCP", () => {
     const { chamar, cliente } = await conectar(token);
     await chamar("cadastrar_cliente", { nome: "Bia" });
     await chamar("salvar_produto", { nome: "Dudu", preco: 2 });
-    expect(await chamar("registrar_venda", { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: 1 }], data: "2999-01-01" })).toMatch(/está no futuro/);
-    const r = await cliente.callTool({ name: "registrar_venda", arguments: { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: -1 }] } });
+    expect(await chamar("registrar_venda", { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: 1 }], data: "2999-01-01" })).toMatch(
+      /está no futuro/,
+    );
+    const r = await cliente.callTool({
+      name: "registrar_venda",
+      arguments: { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: -1 }] },
+    });
     expect(r.isError).toBe(true);
-    expect(await chamar("registrar_venda", { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: 2 }], pago_agora: 10 })).toMatch(/maior que a venda/);
-    expect((await banco.query("select count(*)::int as n from lancamento")).rows[0].n).toBe(0);
+    expect(await chamar("registrar_venda", { cliente: "Bia", itens: [{ produto: "Dudu", quantidade: 2 }], pago_agora: 10 })).toMatch(
+      /maior que a venda/,
+    );
+    expect(await contarLinhas(banco, "lancamento")).toBe(0);
   });
 
   it("venda recusada não deixa cliente nova cadastrada", async () => {
@@ -194,8 +258,13 @@ describe("conector MCP", () => {
     await chamar("salvar_produto", { nome: "Dudu", preco: 2 });
     let t = await chamar("registrar_venda", { cliente: "Zeca", cliente_novo: true, itens: [{ produto: "açaí", quantidade: 1 }] });
     expect(t).toMatch(/^NADA FOI ANOTADO\. "açaí" não está no catálogo/);
-    t = await chamar("registrar_venda", { cliente: "Zeca", cliente_novo: true, itens: [{ produto: "Dudu", quantidade: 1 }], pago_agora: 50 });
+    t = await chamar("registrar_venda", {
+      cliente: "Zeca",
+      cliente_novo: true,
+      itens: [{ produto: "Dudu", quantidade: 1 }],
+      pago_agora: 50,
+    });
     expect(t).toMatch(/maior que a venda/);
-    expect((await banco.query("select count(*)::int as n from cliente")).rows[0].n).toBe(0);
+    expect(await contarLinhas(banco, "cliente")).toBe(0);
   });
 });
