@@ -86,9 +86,18 @@ describe("painel: anotar", () => {
     expect((await patch(`/clientes/${id}`, { nome: "Rafael" })).status).toBe(409);
     const e = (await (await app.request(`${base}/clientes/${id}`)).json()) as any;
     expect(e.cliente).toMatchObject({ telefone: "5581988887777", limite: 3000 });
-    expect((await patch(`/clientes/${id}`, { telefone: null, limiteCentavos: null })).status).toBe(200);
+    expect((await patch(`/clientes/${id}`, { endereco: "Rua 7, 120", observacao: "Paga dia 5" })).status).toBe(200);
+    const e1 = (await (await app.request(`${base}/clientes/${id}`)).json()) as any;
+    expect(e1.cliente).toMatchObject({ telefone: "5581988887777", endereco: "Rua 7, 120", observacao: "Paga dia 5" });
+    const lista = (await (await app.request(base)).json()) as any;
+    expect(lista.clientes.find((c: any) => c.id === id).endereco).toBe("Rua 7, 120");
+    expect((await patch(`/clientes/${id}`, { telefone: null, limiteCentavos: null, observacao: null })).status).toBe(200);
     const e2 = (await (await app.request(`${base}/clientes/${id}`)).json()) as any;
-    expect(e2.cliente).toMatchObject({ telefone: null, limite: null });
+    expect(e2.cliente).toMatchObject({ telefone: null, limite: null, endereco: "Rua 7, 120", observacao: null });
+    expect((await patch(`/clientes/${id}`, { observacao: "x".repeat(301) })).status).toBe(400);
+    const nova = await post("/clientes", { nome: "Lu", endereco: "Centro", observacao: "Prefere maracujá" });
+    const e3 = (await (await app.request(`${base}/clientes/${nova.json.clienteId}`)).json()) as any;
+    expect(e3.cliente).toMatchObject({ endereco: "Centro", observacao: "Prefere maracujá" });
   });
 
   it("isolamento: não grava em cliente nem produto de outro negócio; link do conector não serve", async () => {

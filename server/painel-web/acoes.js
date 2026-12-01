@@ -152,10 +152,12 @@ async function salvarPagamento() {
 /* ------------------------ Nova cliente / editar ------------------------ */
 
 function folhaCliente(editar) {
-  const c = editar ? extrato.cliente : { nome: "", telefone: "", limite: null };
+  const c = editar ? extrato.cliente : { nome: "", telefone: "", endereco: "", observacao: "", limite: null };
   abrirFolha(editar ? "Editar cliente" : "Nova cliente", `<form id="f-cli" class="stack" data-editar="${editar ? "1" : ""}">
     <label class="campo">Nome<input id="cl-nome" value="${esc(c.nome)}" required autocomplete="off"></label>
     <label class="campo">WhatsApp<input id="cl-fone" inputmode="tel" value="${esc(fone(c.telefone))}" placeholder="(81) 99999-9999"></label>
+    <label class="campo">Endereço / bairro<input id="cl-end" value="${esc(c.endereco)}" maxlength="120" autocomplete="off"></label>
+    <label class="campo">Observação<textarea id="cl-obs" rows="2" maxlength="300" placeholder="Ex.: paga dia 5, prefere maracujá">${esc(c.observacao)}</textarea></label>
     <label class="campo">Limite de fiado (R$, vazio = sem limite)<input id="cl-limite" inputmode="decimal" value="${c.limite ? reaisInput(c.limite) : ""}"></label>
     <div id="cl-aviso"></div>
     <div class="folha-pe"><button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Salvar</button></div></form>`, () => $("#cl-nome").focus());
@@ -163,9 +165,14 @@ function folhaCliente(editar) {
 
 async function salvarCliente(editar) {
   const nome = $("#cl-nome").value.trim(), tel = $("#cl-fone").value.trim(), lim = $("#cl-limite").value.trim();
+  const endereco = $("#cl-end").value.trim(), observacao = $("#cl-obs").value.trim();
   const r = editar
-    ? await enviar("PATCH", `/clientes/${encodeURIComponent(extrato.cliente.id)}`, { nome, telefone: tel || null, limiteCentavos: lim ? lerReais(lim) : null })
-    : await enviar("POST", "/clientes", { nome, telefone: tel || undefined, limiteCentavos: lim ? lerReais(lim) : undefined });
+    ? await enviar("PATCH", `/clientes/${encodeURIComponent(extrato.cliente.id)}`, {
+        nome, telefone: tel || null, endereco: endereco || null, observacao: observacao || null, limiteCentavos: lim ? lerReais(lim) : null,
+      })
+    : await enviar("POST", "/clientes", {
+        nome, telefone: tel || undefined, endereco: endereco || undefined, observacao: observacao || undefined, limiteCentavos: lim ? lerReais(lim) : undefined,
+      });
   if (!r.ok) { $("#cl-aviso").innerHTML = `<p class="aviso">${esc(r.erro || "Não consegui salvar.")}</p>`; return; }
   fecharFolha();
   if (!editar && r.clienteId) location.hash = `cliente/${r.clienteId}`;

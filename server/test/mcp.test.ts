@@ -114,8 +114,10 @@ describe("conector MCP", () => {
     expect(t).toMatch(/^NADA FOI ANOTADO\. Tem mais de um cliente que pode ser "Ana"/);
     expect(t).toContain("Ana Beatriz (tel. 5581988887777)");
 
-    // Telefone da Ana Paula, para o link de cobrança.
-    await chamar("cadastrar_cliente", { nome: "ana paula", telefone: "81 99999-1234", apelidos: ["Aninha"] });
+    // Telefone, endereço e observação da Ana Paula.
+    t = await chamar("cadastrar_cliente", { nome: "ana paula", telefone: "81 99999-1234", apelidos: ["Aninha"], endereco: "Rua 7", observacao: "Paga dia 5" });
+    expect(t).toContain("Ana Paula (tel. 5581999991234) · Rua 7 [id:");
+    expect(t).toContain("Observação: Paga dia 5");
     t = await chamar("registrar_pagamento", { cliente: "Aninha", valor: 5, forma_pagamento: "dinheiro" });
     expect(t).toContain("✅ Ana Paula pagou R$ 5,00.\nAna Paula deve R$ 6,50 no total.");
 
@@ -125,6 +127,7 @@ describe("conector MCP", () => {
     expect(t).toContain("deve R$ 11,50");
 
     t = await chamar("consultar_cliente", { cliente: "Aninha" });
+    expect(t).toContain("Observação: Paga dia 5");
     expect(t).toContain("Deve R$ 11,50");
     expect(t).toContain(`- ${hoje.split("-").reverse().join("/")}: R$ 7,50`);
 

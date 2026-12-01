@@ -191,4 +191,12 @@ alter table acesso add column escopo text not null default 'mcp' check (escopo i
 alter table acesso add column expira_em timestamptz;
 `,
   },
+  {
+    // Informações da cliente, como no app: endereço/bairro e observação ("paga dia 5", "prefere maracujá").
+    nome: "005_cliente_endereco_observacao",
+    sql: /* sql */ `
+alter table cliente add column endereco text check (char_length(endereco) <= 120);
+alter table cliente add column observacao text check (char_length(observacao) <= 300);
+`,
+  },
 ];

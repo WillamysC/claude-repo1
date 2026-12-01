@@ -61,7 +61,8 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Conector MCP com as 16 ferramentas | ✅ (testado com o cliente MCP oficial e com o Claude de verdade; 48 testes no servidor) |
 | Publicar (Neon + Render, grátis; guia em `docs/PUBLICAR.md`) e conectar no chat de IA | ✅ No ar e testado no ChatGPT (conta pessoal): cadastro, venda no fiado, pagamento, desfazer, cobrança com Pix, lucro. Contas de empresa bloquearam o conector personalizado no Claude e no ChatGPT |
 | Painel web lendo do servidor: início, fiado, extrato, lucro | ✅ No ar. Link pedido no chat (`link_painel`), vale 30 dias |
-| Anotar pelo painel: vendas (catálogo ou avulso; fiado, pago ou parte), pagamentos, desfazer, cadastrar e editar clientes | ✅ Pronto e testado (API + telas); entra no ar com o merge na `main` |
+| Anotar pelo painel: vendas (catálogo ou avulso; fiado, pago ou parte), pagamentos, desfazer, cadastrar e editar clientes | ✅ No ar |
+| Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ Pronto e testado; entra no ar com o merge na `main` |
 | Piloto de 4 semanas | ⏳ |
 | OAuth no lugar do link secreto | Depois do piloto |
 
