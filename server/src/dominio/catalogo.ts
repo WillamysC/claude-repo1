@@ -1,6 +1,6 @@
 import type { Conexao } from "../db/banco.js";
 import { assertCentavos, type Centavos } from "./dinheiro.js";
-import { COLUNAS_CLIENTE, type Cliente } from "./livro.js";
+import { normalizar, resolverPorRegras, type RegraBusca, type Resolucao } from "./resolucao.js";
 
 export interface Produto {
   id: string;
@@ -10,167 +10,116 @@ export interface Produto {
   custo_centavos: number | null;
 }
 
-export interface CustoFixo {
-  id: string;
+/** undefined = não mexe. `custoCentavos: null` apaga o custo. Apelidos novos somam aos que já existem. */
+export interface DadosProduto {
   nome: string;
-  valor_centavos: number;
+  precoCentavos?: Centavos;
+  custoCentavos?: Centavos | null;
+  apelidos?: string[];
 }
 
-/** "Dudu de Morango " → "dudu de morango" (sem acento, minúsculo, espaços simples). */
-export const normalizar = (s: string): string =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+const COLUNAS_PRODUTO = "id, nome, apelidos, preco_centavos, custo_centavos";
 
-/** Data de hoje (YYYY-MM-DD) no fuso do negócio. */
-export const hojeEm = (fuso: string, agora = new Date()): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+/**
+ * Margem de contribuição do produto em % inteiro, ou null sem custo informado.
+ *
+ *   margemPct({ preco_centavos: 250, custo_centavos: 85, ... }) // 66
+ */
+export function margemPct(p: Pick<Produto, "preco_centavos" | "custo_centavos">): number | null {
+  if (p.custo_centavos == null) return null;
+  if (p.preco_centavos <= 0) return 0;
+  return Math.round(((p.preco_centavos - p.custo_centavos) / p.preco_centavos) * 100);
+}
 
-/* ------------------------------ Produtos ------------------------------ */
-
-const COLS_P = "id, nome, apelidos, preco_centavos, custo_centavos";
-
+/**
+ * Produtos ativos, por nome.
+ *
+ *   const ps = await listarProdutos(banco, neg.id);
+ */
 export async function listarProdutos(c: Conexao, negocioId: string): Promise<Produto[]> {
-  return (await c.query<Produto>(`select ${COLS_P} from produto where negocio_id = $1 and ativo order by nome`, [negocioId])).rows;
+  return (await c.query<Produto>(`select ${COLUNAS_PRODUTO} from produto where negocio_id = $1 and ativo order by nome`, [negocioId])).rows;
 }
 
-/** Cria o produto ou atualiza o que já existe com o mesmo nome (sem diferença de acento/maiúscula). */
-export async function salvarProduto(
-  c: Conexao,
-  negocioId: string,
-  p: { nome: string; precoCentavos?: Centavos; custoCentavos?: Centavos | null; apelidos?: string[] },
-): Promise<{ produto: Produto; criado: boolean }> {
-  const nome = p.nome.trim();
-  if (!nome) throw new Error("Nome do produto vazio");
-  if (p.precoCentavos !== undefined) assertCentavos(p.precoCentavos, "preço");
-  if (p.custoCentavos != null) assertCentavos(p.custoCentavos, "custo");
-  const atual = (await c.query<Produto>(`select ${COLS_P} from produto where negocio_id = $1 and ativo and normalizar(nome) = normalizar($2)`, [negocioId, nome])).rows[0];
-  if (atual) {
-    const r = await c.query<Produto>(
-      `update produto set preco_centavos = coalesce($2, preco_centavos),
-              custo_centavos = case when $3::boolean then $4 else custo_centavos end,
-              apelidos = case when $5::text[] is null then apelidos else (select array_agg(distinct a) from unnest(apelidos || $5::text[]) a) end
-        where id = $1 returning ${COLS_P}`,
-      [atual.id, p.precoCentavos ?? null, p.custoCentavos !== undefined, p.custoCentavos ?? null, p.apelidos ?? null],
-    );
-    return { produto: r.rows[0]!, criado: false };
-  }
-  if (p.precoCentavos === undefined) throw new Error(`Produto "${nome}" não existe; informe o preço para cadastrar`);
+/**
+ * Cria o produto ou atualiza o que já existe com o mesmo nome (sem diferença de acento/maiúscula).
+ *
+ *   await salvarProduto(banco, neg.id, { nome: "Dudu de morango", precoCentavos: 250, custoCentavos: 85 });
+ */
+export async function salvarProduto(c: Conexao, negocioId: string, p: DadosProduto): Promise<{ produto: Produto; criado: boolean }> {
+  const nome = validarProduto(p);
+  const atual = await produtoComNome(c, negocioId, nome);
+  if (atual) return { produto: await atualizarProduto(c, atual.id, p), criado: false };
+  if (p.precoCentavos === undefined)
+    throw new Error(`Produto "${nome}" não existe; informe o preço para cadastrar (precoCentavos inteiro ≥ 0)`);
   const r = await c.query<Produto>(
-    `insert into produto (negocio_id, nome, preco_centavos, custo_centavos, apelidos) values ($1, $2, $3, $4, $5) returning ${COLS_P}`,
+    `insert into produto (negocio_id, nome, preco_centavos, custo_centavos, apelidos) values ($1, $2, $3, $4, $5) returning ${COLUNAS_PRODUTO}`,
     [negocioId, nome, p.precoCentavos, p.custoCentavos ?? null, p.apelidos ?? []],
   );
   return { produto: r.rows[0]!, criado: true };
 }
 
+/** Devolve o nome limpo; lança se nome, preço ou custo estiverem fora do formato. */
+function validarProduto(p: DadosProduto): string {
+  const nome = p.nome.trim();
+  if (!nome) throw new Error(`Nome do produto vazio (recebi "${p.nome}"; esperado ao menos uma letra)`);
+  if (p.precoCentavos !== undefined) assertCentavos(p.precoCentavos, "preço");
+  if (p.custoCentavos != null) assertCentavos(p.custoCentavos, "custo");
+  return nome;
+}
+
+async function produtoComNome(c: Conexao, negocioId: string, nome: string): Promise<Produto | undefined> {
+  const r = await c.query<Produto>(
+    `select ${COLUNAS_PRODUTO} from produto where negocio_id = $1 and ativo and normalizar(nome) = normalizar($2)`,
+    [negocioId, nome],
+  );
+  return r.rows[0];
+}
+
+async function atualizarProduto(c: Conexao, produtoId: string, p: DadosProduto): Promise<Produto> {
+  const r = await c.query<Produto>(
+    `update produto set preco_centavos = coalesce($2, preco_centavos),
+            custo_centavos = case when $3::boolean then $4 else custo_centavos end,
+            apelidos = case when $5::text[] is null then apelidos else (select array_agg(distinct a) from unnest(apelidos || $5::text[]) a) end
+      where id = $1 returning ${COLUNAS_PRODUTO}`,
+    [produtoId, p.precoCentavos ?? null, p.custoCentavos !== undefined, p.custoCentavos ?? null, p.apelidos ?? null],
+  );
+  return r.rows[0]!;
+}
+
+/**
+ * Tira o produto do catálogo (as vendas antigas guardam nome e preço da época).
+ *
+ *   await removerProduto(banco, neg.id, produto.id) // true se removeu
+ */
 export async function removerProduto(c: Conexao, negocioId: string, produtoId: string): Promise<boolean> {
   const r = await c.query("update produto set ativo = false where negocio_id = $1 and id = $2 and ativo", [negocioId, produtoId]);
   return (r.rowCount ?? 0) > 0;
 }
 
-/* ---------------------------- Custos fixos ---------------------------- */
+/** Palavras com mais de 2 letras do que foi escrito ("de", "da" não contam). */
+const palavrasDe = (alvo: string): string[] => alvo.split(" ").filter((w) => w.length > 2);
 
-export async function custosFixosVigentes(c: Conexao, negocioId: string, em?: string): Promise<CustoFixo[]> {
-  return (
-    await c.query<CustoFixo>(
-      `select id, nome, valor_centavos from custo_fixo
-        where negocio_id = $1 and vigente_desde <= coalesce($2::date, current_date)
-          and (vigente_ate is null or vigente_ate >= coalesce($2::date, current_date))
-        order by nome`,
-      [negocioId, em ?? null],
-    )
-  ).rows;
+function contemTrecho(p: Produto, alvo: string): boolean {
+  const n = normalizar(p.nome);
+  const palavras = palavrasDe(alvo);
+  return n.includes(alvo) || (palavras.length > 0 && palavras.every((w) => n.includes(w)));
 }
+
+// Nome igual ou apelido repetido em dois produtos não decide: cai para o trecho.
+const REGRAS_PRODUTO: RegraBusca<Produto>[] = [
+  { como: "nome", casa: (p, alvo) => normalizar(p.nome) === alvo, seVarios: "continuar" },
+  { como: "apelido", casa: (p, alvo) => p.apelidos.some((a) => normalizar(a) === alvo), seVarios: "continuar" },
+  { como: "trecho", casa: contemTrecho, seVarios: "ambiguo" },
+];
 
 /**
- * Define o valor mensal de uma conta fixa ("luz do freezer", 9000). Valor 0 encerra a conta.
- * Mudar o valor fecha a linha antiga e abre outra, para meses passados continuarem com o valor da época.
+ * Acha o produto: nome igual, apelido, ou trecho que só um produto tem ("morango" → "Dudu de morango").
+ *
+ *   const r = await resolverProduto(banco, neg.id, "morango");
  */
-export async function definirCustoFixo(c: Conexao, negocioId: string, nome: string, valorCentavos: Centavos, hoje: string): Promise<void> {
-  assertCentavos(valorCentavos, "valor");
-  if (valorCentavos < 0) throw new Error("Valor negativo");
-  const n = nome.trim();
-  if (!n) throw new Error("Nome da conta vazio");
-  const ontem = new Date(`${hoje}T12:00:00Z`);
-  ontem.setUTCDate(ontem.getUTCDate() - 1);
-  const atual = (
-    await c.query<CustoFixo & { vigente_desde: string }>(
-      `select id, nome, valor_centavos, to_char(vigente_desde, 'YYYY-MM-DD') as vigente_desde from custo_fixo
-        where negocio_id = $1 and vigente_ate is null and normalizar(nome) = normalizar($2)`,
-      [negocioId, n],
-    )
-  ).rows[0];
-  if (atual) {
-    if (atual.valor_centavos === valorCentavos) return;
-    // Corrigiu no mesmo dia em que cadastrou: só troca o valor.
-    if (atual.vigente_desde === hoje) {
-      if (valorCentavos === 0) await c.query("delete from custo_fixo where id = $1", [atual.id]);
-      else await c.query("update custo_fixo set valor_centavos = $2 where id = $1", [atual.id, valorCentavos]);
-      return;
-    }
-    await c.query("update custo_fixo set vigente_ate = $2 where id = $1", [atual.id, ontem.toISOString().slice(0, 10)]);
-  }
-  if (valorCentavos > 0)
-    await c.query("insert into custo_fixo (negocio_id, nome, valor_centavos, vigente_desde) values ($1, $2, $3, $4)", [negocioId, n, valorCentavos, hoje]);
-}
-
-/* ------------------------------ Resolução ------------------------------ */
-
-export type Resolucao<T> =
-  | { tipo: "unico"; item: T; como: "id" | "nome" | "apelido" | "primeiro_nome" | "trecho" }
-  | { tipo: "ambiguo"; opcoes: T[] }
-  | { tipo: "nenhum"; parecidos: T[] };
-
-const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Acha o cliente pelo que a pessoa escreveu. Só resolve sozinho quando não há dúvida:
- * id, nome igual, apelido igual, ou primeiro nome que só um cliente tem ("Ana" e só existe "Ana Paula").
- * Parecido não basta para gravar: volta as opções para perguntar.
- */
-export async function resolverCliente(c: Conexao, negocioId: string, texto: string): Promise<Resolucao<Cliente>> {
-  const t = texto.trim();
-  const cols = COLUNAS_CLIENTE;
-  if (uuidRe.test(t)) {
-    const r = (await c.query<Cliente>(`select ${cols} from cliente where negocio_id = $1 and id = $2 and not arquivado`, [negocioId, t])).rows[0];
-    return r ? { tipo: "unico", item: r, como: "id" } : { tipo: "nenhum", parecidos: [] };
-  }
-  const todos = (await c.query<Cliente>(`select ${cols} from cliente where negocio_id = $1 and not arquivado order by nome`, [negocioId])).rows;
-  const alvo = normalizar(t);
-  const porNome = todos.filter((x) => normalizar(x.nome) === alvo);
-  if (porNome.length === 1) return { tipo: "unico", item: porNome[0]!, como: "nome" };
-  if (porNome.length > 1) return { tipo: "ambiguo", opcoes: porNome };
-  const porApelido = todos.filter((x) => x.apelidos.some((a) => normalizar(a) === alvo));
-  if (porApelido.length === 1) return { tipo: "unico", item: porApelido[0]!, como: "apelido" };
-  if (porApelido.length > 1) return { tipo: "ambiguo", opcoes: porApelido };
-  const porPrimeiro = todos.filter((x) => normalizar(x.nome).split(" ")[0] === alvo);
-  if (porPrimeiro.length === 1) return { tipo: "unico", item: porPrimeiro[0]!, como: "primeiro_nome" };
-  if (porPrimeiro.length > 1) return { tipo: "ambiguo", opcoes: porPrimeiro };
-  const contem = todos.filter((x) => normalizar(x.nome).includes(alvo) || alvo.includes(normalizar(x.nome)));
-  if (contem.length > 0) return { tipo: "ambiguo", opcoes: contem.slice(0, 5) };
-  const parecidos = (
-    await c.query<Cliente>(
-      `select ${cols} from cliente where negocio_id = $1 and not arquivado and similarity(normalizar(nome), normalizar($2)) > 0.3
-        order by similarity(normalizar(nome), normalizar($2)) desc limit 5`,
-      [negocioId, t],
-    )
-  ).rows;
-  return { tipo: "nenhum", parecidos };
-}
-
-/** Acha o produto: nome igual, apelido, ou trecho que só um produto tem ("morango" → "Dudu de morango"). */
 export async function resolverProduto(c: Conexao, negocioId: string, texto: string): Promise<Resolucao<Produto>> {
   const todos = await listarProdutos(c, negocioId);
   const alvo = normalizar(texto);
   if (!alvo) return { tipo: "nenhum", parecidos: [] };
-  const exato = todos.filter((p) => normalizar(p.nome) === alvo);
-  if (exato.length === 1) return { tipo: "unico", item: exato[0]!, como: "nome" };
-  const ap = todos.filter((p) => p.apelidos.some((a) => normalizar(a) === alvo));
-  if (ap.length === 1) return { tipo: "unico", item: ap[0]!, como: "apelido" };
-  const palavras = alvo.split(" ").filter((w) => w.length > 2);
-  const trecho = todos.filter((p) => {
-    const n = normalizar(p.nome);
-    return n.includes(alvo) || (palavras.length > 0 && palavras.every((w) => n.includes(w)));
-  });
-  if (trecho.length === 1) return { tipo: "unico", item: trecho[0]!, como: "trecho" };
-  if (trecho.length > 1) return { tipo: "ambiguo", opcoes: trecho };
-  return { tipo: "nenhum", parecidos: todos.slice(0, 10) };
+  return resolverPorRegras(todos, alvo, REGRAS_PRODUTO) ?? { tipo: "nenhum", parecidos: todos.slice(0, 10) };
 }

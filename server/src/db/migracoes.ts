@@ -2,7 +2,12 @@
  * Migrações em ordem. Cada uma roda uma vez, dentro de uma transação.
  * Nunca edite uma migração que já rodou em produção: crie a próxima.
  */
-export const MIGRACOES: { nome: string; sql: string }[] = [
+export interface Migracao {
+  nome: string;
+  sql: string;
+}
+
+export const MIGRACOES: Migracao[] = [
   {
     nome: "001_inicial",
     sql: /* sql */ `

@@ -14,21 +14,27 @@ export interface DadosPix {
   txid?: string;
 }
 
-const campo = (id: string, valor: string): string => {
-  if (valor.length > 99) throw new Error(`Campo ${id} do Pix passou de 99 caracteres`);
+/** Campo EMV: id (2 dígitos) + tamanho (2 dígitos) + valor. */
+function campoEmv(id: string, valor: string): string {
+  if (valor.length > 99) throw new Error(`Campo ${id} do Pix com ${valor.length} caracteres (máximo 99): "${valor.slice(0, 30)}…"`);
   return id + String(valor.length).padStart(2, "0") + valor;
-};
+}
 
 /** Tira acentos e caracteres fora do padrão; o BR Code aceita só ASCII. */
-const limpar = (s: string, max: number): string =>
-  s
+function limparParaBrCode(s: string, max: number): string {
+  return s
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^A-Za-z0-9 .\-@]/g, "")
     .trim()
     .slice(0, max);
+}
 
-/** CRC16-CCITT (polinômio 0x1021, início 0xFFFF), em 4 dígitos hexadecimais maiúsculos. */
+/**
+ * CRC16-CCITT (polinômio 0x1021, início 0xFFFF), em 4 dígitos hexadecimais maiúsculos.
+ *
+ *   crc16("123456789") // "29B1"
+ */
 export function crc16(texto: string): string {
   let crc = 0xffff;
   for (const byte of Buffer.from(texto, "utf8")) {
@@ -38,18 +44,33 @@ export function crc16(texto: string): string {
   return crc.toString(16).toUpperCase().padStart(4, "0");
 }
 
+/**
+ * Monta o "copia e cola" completo, com CRC no fim.
+ *
+ *   pixCopiaECola({ chave: "dudus@exemplo.com", nome: "Maria", cidade: "Recife", valorCentavos: 1950 })
+ */
 export function pixCopiaECola(d: DadosPix): string {
   const chave = d.chave.trim();
-  if (!chave) throw new Error("Chave Pix vazia");
-  const nome = limpar(d.nome, 25) || "RECEBEDOR";
-  const cidade = limpar(d.cidade, 15) || "BRASIL";
-  const txid = (d.txid ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "***";
-  let p =
-    campo("00", "01") +
-    campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chave)) +
-    campo("52", "0000") +
-    campo("53", "986");
-  if (d.valorCentavos !== undefined && d.valorCentavos > 0) p += campo("54", (d.valorCentavos / 100).toFixed(2));
-  p += campo("58", "BR") + campo("59", nome) + campo("60", cidade) + campo("62", campo("05", txid)) + "6304";
+  if (!chave) throw new Error(`Chave Pix vazia (recebi "${d.chave}"; esperado CPF, CNPJ, celular, e-mail ou chave aleatória)`);
+  const p = cabecalhoPix(chave) + campoValor(d.valorCentavos) + rodapePix(d) + "6304";
   return p + crc16(p);
+}
+
+function cabecalhoPix(chave: string): string {
+  return (
+    campoEmv("00", "01") +
+    campoEmv("26", campoEmv("00", "br.gov.bcb.pix") + campoEmv("01", chave)) +
+    campoEmv("52", "0000") +
+    campoEmv("53", "986")
+  );
+}
+
+const campoValor = (centavos?: Centavos): string =>
+  centavos !== undefined && centavos > 0 ? campoEmv("54", (centavos / 100).toFixed(2)) : "";
+
+function rodapePix(d: DadosPix): string {
+  const nome = limparParaBrCode(d.nome, 25) || "RECEBEDOR";
+  const cidade = limparParaBrCode(d.cidade, 15) || "BRASIL";
+  const txid = (d.txid ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "***";
+  return campoEmv("58", "BR") + campoEmv("59", nome) + campoEmv("60", cidade) + campoEmv("62", campoEmv("05", txid));
 }

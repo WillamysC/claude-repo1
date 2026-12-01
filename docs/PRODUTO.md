@@ -35,7 +35,7 @@ Todas as mensagens são editáveis em **Ajustes** e usam campos como `{nome}`, `
 - **Registro de cobrança**: ao tocar em "Cobrar", fica anotado "cobrado hoje", pra não cobrar a mesma pessoa duas vezes no mesmo dia.
 - **Venda com parte paga**: "levou 5, pagou 3 no Pix e ficou devendo 2" é um caso comum e tem botão próprio.
 
-## O que já existe (protótipo em `app/index.html`)
+## O que já existe (protótipo em [`prototipo/index.html`](prototipo/index.html))
 
 Um único arquivo HTML, sem servidor, que funciona no navegador do celular:
 

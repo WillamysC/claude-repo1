@@ -1,26 +1,32 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { criarAcesso, criarNegocio } from "../src/acesso.js";
+import { criarAcesso } from "../src/acesso.js";
 import { criarApp } from "../src/app.js";
-import { criarBanco } from "../src/db/banco.js";
+import { criarNegocio } from "../src/dominio/negocio.js";
+import { naoAnotado, responderTexto } from "../src/mcp/ferramentas/comum.js";
+import { medirUso, resultadoFerramenta, resultadoHttp } from "../src/uso.js";
+import { criarBancoDeTeste, limparBanco } from "./apoio/banco-de-teste.js";
 
-const banco = criarBanco(process.env.DATABASE_URL_TESTE ?? "postgres://caderninho:caderninho@localhost:5432/caderninho_teste");
-afterAll(() => banco.end());
-beforeEach(async () => {
-  await banco.query("truncate negocio, mensagem, acesso cascade");
-});
+const banco = criarBancoDeTeste();
+afterAll(() => banco.encerrar());
+beforeEach(() => limparBanco(banco));
 const app = criarApp({ banco });
 
 describe("registro de uso do piloto", () => {
   it("registra ações do chat e do painel com o resultado, sem conteúdo", async () => {
     const n = await criarNegocio(banco, "Sial Gourmet");
-    const t = new StreamableHTTPClientTransport(new URL(`http://x/mcp/${await criarAcesso(banco, n.id)}`), { fetch: (u, i) => app.request(u.toString(), i as RequestInit) });
+    const t = new StreamableHTTPClientTransport(new URL(`http://x/mcp/${await criarAcesso(banco, n.id)}`), {
+      fetch: async (u, i) => app.request(u.toString(), i),
+    });
     const cli = new Client({ name: "t", version: "1" });
     await cli.connect(t);
     await cli.callTool({ name: "salvar_produto", arguments: { nome: "Bolo", preco: 8 } });
     await cli.callTool({ name: "registrar_venda", arguments: { cliente: "Ana Segredo", itens: [{ produto: "Bolo", quantidade: 1 }] } }); // recusa: cliente nova
-    await cli.callTool({ name: "registrar_venda", arguments: { cliente: "Ana Segredo", cliente_novo: true, itens: [{ produto: "Bolo", quantidade: 1 }] } });
+    await cli.callTool({
+      name: "registrar_venda",
+      arguments: { cliente: "Ana Segredo", cliente_novo: true, itens: [{ produto: "Bolo", quantidade: 1 }] },
+    });
     await cli.callTool({ name: "registrar_venda", arguments: { cliente: "Ana", itens: [{ produto: "Bolo", quantidade: -1 }] } }); // dados inválidos
 
     const painel = await criarAcesso(banco, n.id, { escopo: "painel", validadeDias: 30 });
@@ -41,5 +47,41 @@ describe("registro de uso do piloto", () => {
     const tudo = JSON.stringify((await banco.query("select * from uso")).rows);
     expect(tudo).not.toContain("Segredo");
     expect(tudo).not.toContain("Bolo");
+  });
+});
+
+describe("classificação do uso", () => {
+  it("ferramenta: ok, recusa (NADA FOI ANOTADO) e erro", () => {
+    expect(resultadoFerramenta(responderTexto("✅"))).toBe("ok");
+    expect(resultadoFerramenta(naoAnotado("falta o valor"))).toBe("recusado");
+    expect(resultadoFerramenta({ isError: true, content: [] })).toBe("erro");
+  });
+  it("painel pelo status HTTP", () => {
+    expect([200, 201, 404, 422, 500].map(resultadoHttp)).toEqual(["ok", "ok", "recusado", "recusado", "erro"]);
+  });
+  it("exceção conta como erro e é relançada", async () => {
+    const n = await criarNegocio(banco, "Teste");
+    const alvo = { banco, negocioId: n.id, canal: "mcp" as const };
+    await expect(
+      medirUso(
+        alvo,
+        "quebra",
+        () => Promise.reject(new Error("x")),
+        () => "ok",
+      ),
+    ).rejects.toThrow("x");
+    expect(
+      await medirUso(
+        alvo,
+        "funciona",
+        async () => 7,
+        () => "ok",
+      ),
+    ).toBe(7);
+    const r = await banco.query<{ acao: string; resultado: string }>("select acao, resultado from uso order by id");
+    expect(r.rows).toEqual([
+      { acao: "quebra", resultado: "erro" },
+      { acao: "funciona", resultado: "ok" },
+    ]);
   });
 });

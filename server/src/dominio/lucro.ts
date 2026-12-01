@@ -13,14 +13,23 @@ export interface ContaPE {
   unidades: number | null;
 }
 
+/**
+ * Margem, ponto de equilíbrio e unidades para empatar de um produto só.
+ *
+ *   contaPE(800, 299, 100000) // { margem: 0.626, pontoEquilibrio: 159681, unidades: 200 }
+ */
 export function contaPE(preco: Centavos, custo: Centavos, fixos: Centavos): ContaPE {
   const margem = preco > 0 ? (preco - custo) / preco : 0;
   if (margem <= 0) return { margem, pontoEquilibrio: null, unidades: null };
-  const pe = fixos / margem;
-  return { margem, pontoEquilibrio: Math.round(pe), unidades: Math.ceil(Math.round(pe) / preco) };
+  const pe = Math.round(fixos / margem);
+  return { margem, pontoEquilibrio: pe, unidades: Math.ceil(pe / preco) };
 }
 
-/** Preço que dá a margem desejada: custo ÷ (1 − margem). */
+/**
+ * Preço que dá a margem desejada: custo ÷ (1 − margem).
+ *
+ *   precoParaMargem(299, 0.6) // 748
+ */
 export function precoParaMargem(custo: Centavos, margemDesejada: number): Centavos | null {
   if (!(margemDesejada > 0 && margemDesejada < 1)) return null;
   return Math.round(custo / (1 - margemDesejada));
@@ -48,39 +57,65 @@ export interface ResultadoPeriodo {
   receitaSemCusto: Centavos; // vendas de itens sem custo: margem estimada pela média dos outros
 }
 
+/** Somatórios brutos das vendas, antes de qualquer estimativa. */
+export interface SomasVendas {
+  receita: Centavos;
+  custo: Centavos; // só dos itens com custo informado
+  receitaComCusto: Centavos;
+  receitaSemCusto: Centavos;
+  unidades: number;
+}
+
 /**
- * @param margemReserva margem a usar se nenhum item vendido tiver custo (ex.: média do catálogo).
+ * Soma receita, custo conhecido e unidades dos itens vendidos.
+ *
+ *   somarVendas([{ qtd: 2, precoCentavos: 300, custoCentavos: 100 }]) // { receita: 600, custo: 200, ... }
  */
-export function resultadoPeriodo(itens: ItemVendido[], fixos: Centavos, margemReserva: number | null = null): ResultadoPeriodo {
-  let receita = 0, custo = 0, receitaComCusto = 0, unidades = 0, semCusto = 0;
+export function somarVendas(itens: ItemVendido[]): SomasVendas {
+  const s: SomasVendas = { receita: 0, custo: 0, receitaComCusto: 0, receitaSemCusto: 0, unidades: 0 };
   for (const i of itens) {
     const v = Math.round(i.qtd * i.precoCentavos);
-    receita += v;
-    unidades += i.qtd;
-    if (i.custoCentavos == null) semCusto += v;
+    s.receita += v;
+    s.unidades += i.qtd;
+    if (i.custoCentavos == null) s.receitaSemCusto += v;
     else {
-      custo += Math.round(i.qtd * i.custoCentavos);
-      receitaComCusto += v;
+      s.custo += Math.round(i.qtd * i.custoCentavos);
+      s.receitaComCusto += v;
     }
   }
-  const margem = receitaComCusto > 0 ? (receitaComCusto - custo) / receitaComCusto : margemReserva;
-  const contribuicao = margem === null ? null : Math.round(receita * margem);
+  return s;
+}
+
+/** Divide e arredonda para cima, ou null quando o divisor é nulo/zero. */
+const unidadesPara = (valor: Centavos | null, precoMedio: Centavos | null): number | null =>
+  valor !== null && precoMedio ? Math.ceil(valor / precoMedio) : null;
+
+/**
+ * Resultado do período: margem ponderada, contribuição, ponto de equilíbrio e quanto falta.
+ * @param margemReserva margem a usar se nenhum item vendido tiver custo (ex.: média do catálogo).
+ *
+ *   resultadoPeriodo(itensDoMes, 14000, 0.6).faltaParaEmpatar
+ */
+export function resultadoPeriodo(itens: ItemVendido[], fixos: Centavos, margemReserva: number | null = null): ResultadoPeriodo {
+  const s = somarVendas(itens);
+  const margem = s.receitaComCusto > 0 ? (s.receitaComCusto - s.custo) / s.receitaComCusto : margemReserva;
+  const contribuicao = margem === null ? null : Math.round(s.receita * margem);
   const pe = margem !== null && margem > 0 ? Math.round(fixos / margem) : null;
-  const precoMedio = unidades > 0 ? Math.round(receita / unidades) : null;
-  const falta = pe === null ? null : Math.max(0, pe - receita);
+  const precoMedio = s.unidades > 0 ? Math.round(s.receita / s.unidades) : null;
+  const falta = pe === null ? null : Math.max(0, pe - s.receita);
   return {
-    receita,
-    custoVariavel: contribuicao === null ? custo : receita - contribuicao,
+    receita: s.receita,
+    custoVariavel: contribuicao === null ? s.custo : s.receita - contribuicao,
     margem,
     contribuicao,
     fixos,
     resultado: contribuicao === null ? null : contribuicao - fixos,
     pontoEquilibrio: pe,
     faltaParaEmpatar: falta,
-    unidades,
+    unidades: s.unidades,
     precoMedio,
-    unidadesPE: pe !== null && precoMedio ? Math.ceil(pe / precoMedio) : null,
-    faltaUnidades: falta !== null && precoMedio ? Math.ceil(falta / precoMedio) : null,
-    receitaSemCusto: semCusto,
+    unidadesPE: unidadesPara(pe, precoMedio),
+    faltaUnidades: unidadesPara(falta, precoMedio),
+    receitaSemCusto: s.receitaSemCusto,
   };
 }

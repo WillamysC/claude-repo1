@@ -472,7 +472,7 @@ Faltam R$ 160,41 pra empatar (≈ 38 dudus em 9 dias, uns 5 por dia).
 | WhatsApp | WhatsApp Business Platform, **Cloud API oficial** | Sem risco de banimento do número |
 | LLM | Claude API com saída estruturada (seção 5.3) | |
 | Transcrição | Serviço de STT com bom pt-BR | Claude não recebe áudio |
-| Painel | O `app/index.html` atual adaptado para ler da API | Já existe e já foi testado |
+| Painel | O protótipo [`prototipo/index.html`](prototipo/index.html) adaptado para ler da API | Já existe e já foi testado |
 | Segredos | Variáveis de ambiente do provedor | Token da Meta, chave da Anthropic, chave do STT, segredo do link mágico |
 
 ### WhatsApp: números e custo
@@ -548,5 +548,5 @@ Total até o início do piloto: **cerca de 3,5 semanas** de uma pessoa desenvolv
 2. Resumo semanal opcional ("3 clientes passaram de 15 dias", "faltam R$ 160 pra empatar o mês") via template utilitário.
 3. Pix com confirmação automática via API de banco.
 4. Servidor **MCP** expondo `registrar_compra`, `registrar_pagamento`, `consultar_saldo` e `cobrar` para quem usa Claude ou outro assistente. É bônus, não porta de entrada.
-5. Vertical de serviços (refrigeração): agenda e lembretes de manutenção, reaproveitando o que já existe no `app/index.html`.
+5. Vertical de serviços (refrigeração): agenda e lembretes de manutenção, reaproveitando o que já existe no protótipo ([`prototipo/index.html`](prototipo/index.html)).
 6. Preço e modelo de cobrança, já com o custo real por usuária medido no piloto.
