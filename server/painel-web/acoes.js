@@ -1,6 +1,6 @@
 "use strict";
-// Painel do Caderninho. Anotar: folhas de nova venda, receber pagamento, nova cliente e editar cliente.
-// Usa a API de escrita (/api/painel/<token>/vendas, /pagamentos, /desfazer, /clientes). As regras ficam no servidor.
+// Painel do Caderninho. Anotar: folhas de nova venda, receber pagamento, nova cliente, editar cliente e produtos.
+// Usa a API de escrita (/api/painel/<token>/vendas, /pagamentos, /desfazer, /clientes, /produtos). As regras ficam no servidor.
 
 const folha = () => $("#folha");
 let carrinho = [];
@@ -267,6 +267,66 @@ async function salvarCliente(editar) {
   aviso(r.mensagem);
 }
 
+/* ------------------------------- Produtos ------------------------------- */
+// Folha "Novo item / Editar item" do protótipo (docs/prototipo, folhaCatalogo). Sem o campo de retorno: o servidor não guarda.
+
+function folhaProduto(p) {
+  const i = p || { id: "", nome: "", preco: 0, custo: null };
+  abrirFolha(
+    p ? "Editar item" : "Novo item",
+    `<form id="f-prod" class="stack" data-id="${esc(i.id)}">
+    <label class="campo">Nome<input id="pr-nome" value="${esc(i.nome)}" required maxlength="80" autocomplete="off"></label>
+    <div class="duas"><label class="campo">Preço (R$)<input id="pr-preco" inputmode="decimal" value="${i.preco ? reaisInput(i.preco) : ""}" required></label>
+    <label class="campo">Custo por unidade (R$)<input id="pr-custo" inputmode="decimal" value="${i.custo != null ? reaisInput(i.custo) : ""}" placeholder="ingredientes, embalagem…"></label></div>
+    <p class="small muted" id="pr-margem"></p>
+    <div id="pr-aviso"></div>
+    <div class="folha-pe">${p ? '<button type="button" class="perigo" data-act="remover-produto">Excluir</button>' : ""}<button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Salvar</button></div></form>`,
+    () => {
+      $("#pr-preco").addEventListener("input", mostrarMargem);
+      $("#pr-custo").addEventListener("input", mostrarMargem);
+      mostrarMargem();
+      $("#pr-nome").focus();
+    },
+  );
+}
+
+function mostrarMargem() {
+  const pr = lerReais($("#pr-preco").value),
+    txt = $("#pr-custo").value.trim(),
+    cu = txt ? lerReais(txt) : null;
+  $("#pr-margem").innerHTML =
+    cu === null
+      ? "Sem o custo, o Caderninho não calcula seu lucro."
+      : pr > 0 && pr > cu
+        ? `Margem: <b>${brl(pr - cu)}</b> por unidade (${pct((pr - cu) / pr)} do preço).`
+        : `<span style="color:var(--perigo)">Preço igual ou abaixo do custo.</span>`;
+}
+
+async function salvarProdutoDoPainel(id) {
+  const nome = $("#pr-nome").value.trim(),
+    preco = $("#pr-preco").value.trim(),
+    custo = $("#pr-custo").value.trim();
+  const avisar = (m) => ($("#pr-aviso").innerHTML = `<p class="aviso">${esc(m)}</p>`);
+  if (!nome) return avisar("Escreva o nome do item.");
+  if (!preco) return avisar("Informe o preço.");
+  const corpo = { nome, precoCentavos: lerReais(preco), custoCentavos: custo ? lerReais(custo) : null };
+  const r = id ? await enviar("PATCH", `/produtos/${encodeURIComponent(id)}`, corpo) : await enviar("POST", "/produtos", corpo);
+  if (!r.ok) return avisar(r.erro || "Não consegui salvar.");
+  fecharFolha();
+  await carregar();
+  aviso("Item salvo");
+}
+
+// O protótipo exclui sem perguntar: o produto só sai do catálogo, as vendas antigas ficam.
+async function removerProdutoDoPainel() {
+  const id = $("#f-prod").dataset.id;
+  const r = await enviar("DELETE", `/produtos/${encodeURIComponent(id)}`);
+  if (!r.ok) return ($("#pr-aviso").innerHTML = `<p class="aviso">${esc(r.erro || "Não consegui excluir.")}</p>`);
+  fecharFolha();
+  await carregar();
+  aviso("Item excluído");
+}
+
 /* -------------------------------- Eventos -------------------------------- */
 
 document.addEventListener("click", async (ev) => {
@@ -288,6 +348,15 @@ document.addEventListener("click", async (ev) => {
       break;
     case "editar-cliente":
       if (extrato) folhaCliente(true);
+      break;
+    case "novo-produto":
+      folhaProduto(null);
+      break;
+    case "editar-produto":
+      folhaProduto(dados.produtos.find((x) => x.id === d.id));
+      break;
+    case "remover-produto":
+      removerProdutoDoPainel();
       break;
     case "cart-add": {
       const p = dados.produtos.find((x) => x.id === d.id);
@@ -333,6 +402,7 @@ document.addEventListener("submit", (ev) => {
   if (ev.target.id === "f-venda") salvarVenda();
   else if (ev.target.id === "f-pag") salvarPagamento();
   else if (ev.target.id === "f-cli") salvarCliente(Boolean(ev.target.dataset.editar));
+  else if (ev.target.id === "f-prod") salvarProdutoDoPainel(ev.target.dataset.id);
 });
 folha().addEventListener("click", (ev) => {
   if (ev.target === folha()) fecharFolha();
