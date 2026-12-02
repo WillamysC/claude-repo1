@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { resultadoPeriodo } from "../src/dominio/lucro.js";
 import type { Mes } from "../src/dominio/relatorios.js";
 import { dadosDaEdicao } from "../src/painel/escrita/clientes.js";
+import { dadosDoProduto } from "../src/painel/escrita/produtos.js";
 import { telefoneOuErro } from "../src/painel/escrita/validacao.js";
 import { itemDaVenda } from "../src/painel/escrita/vendas.js";
 import { Recusou } from "../src/dominio/operacoes.js";
@@ -78,6 +79,10 @@ describe("escrita do painel", () => {
   it("edição: telefone ausente não mexe; null apaga", () => {
     expect(dadosDaEdicao({ observacao: "x" }, null)).toMatchObject({ telefone: undefined, observacao: "x" });
     expect(dadosDaEdicao({ telefone: null }, null)).toMatchObject({ telefone: null });
+  });
+  it("produto: custo ausente não mexe; null apaga", () => {
+    expect(dadosDoProduto({ nome: "Bolo", precoCentavos: 800 })).toEqual({ nome: "Bolo", precoCentavos: 800, custoCentavos: undefined });
+    expect(dadosDoProduto({ nome: "Bolo", precoCentavos: 800, custoCentavos: null })).toMatchObject({ custoCentavos: null });
   });
   it("telefone: vazio vira null, inválido explica", () => {
     expect(telefoneOuErro("")).toEqual({ ok: true, valor: null });

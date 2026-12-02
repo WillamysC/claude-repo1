@@ -37,7 +37,7 @@ function botaoCobrar(cob, rotulo = "Cobrar", extra = "mini") {
 function cartaoMeta(m) {
   if (m.margem === null || !m.fixos || m.pontoEquilibrio === null) {
     return `<a class="card" href="#lucro" style="text-decoration:none;color:inherit"><span class="eyebrow">Lucro do mês</span><b>Quanto você precisa vender pra ter lucro?</b>
-      <span class="small muted">Diga no chat o custo de cada produto e as contas fixas do mês ("luz do freezer 90") e o Caderninho faz a conta.</span></a>`;
+      <span class="small muted">Informe o custo dos produtos e as contas fixas do mês, e o Caderninho faz a conta.</span></a>`;
   }
   const prog = Math.min(1, m.receita / m.pontoEquilibrio),
     passou = m.receita >= m.pontoEquilibrio;
@@ -194,20 +194,11 @@ function telaLucro() {
     </section>`;
   } else {
     h += `<section class="card"><h2>Quanto você precisa vender pra ter lucro?</h2>
-      <p class="small">São dois números, que você informa no chat: <b>quanto custa cada produto</b> ("o dudu de morango sai 85 centavos") e <b>as contas fixas do mês</b> ("luz do freezer 90"). Com eles aparece aqui o ponto de equilíbrio: quanto vender para ficar no zero a zero.</p></section>`;
+      <p class="small">São dois números: <b>quanto custa cada produto</b> (no catálogo abaixo) e <b>as contas fixas do mês</b>, que você informa no chat ("luz do freezer 90"). Com eles aparece aqui o ponto de equilíbrio: quanto vender para ficar no zero a zero.</p></section>`;
   }
   if (m.contasFixas.length)
     h += `<section class="secao"><h2>Contas fixas</h2><div class="lista">${m.contasFixas.map((f) => `<div class="item"><div class="grow"><p>${esc(f.nome)}</p></div><span class="valor">${brl(f.valor)}</span></div>`).join("")}</div></section>`;
-  if (d.produtos.length) {
-    h += `<section class="secao"><h2>Margem de cada produto</h2><div class="tabela"><table><thead><tr><th>Produto</th><th>Preço</th><th>Margem</th><th>Empate*</th></tr></thead><tbody>${d.produtos
-      .map((p) => {
-        if (p.custo == null) return `<tr><td>${esc(p.nome)}</td><td>${brl(p.preco)}</td><td colspan="2" class="muted">sem custo</td></tr>`;
-        const c = contaPE(p.preco, p.custo, m.fixos);
-        return `<tr><td>${esc(p.nome)}</td><td>${brl(p.preco)}<span class="sub">custo ${brl(p.custo)}</span></td><td>${c.margem <= 0 ? '<span class="chip perigo">prejuízo</span>' : `${brl(p.preco - p.custo)}<span class="sub">${pct(c.margem)}</span>`}</td><td>${c.unidades && m.fixos ? c.unidades : "—"}</td></tr>`;
-      })
-      .join("")}</tbody></table></div>
-      <p class="small muted">* Quantos seria preciso vender no mês, só desse produto, para pagar as contas fixas.</p></section>`;
-  }
+  h += secaoProdutos(d.produtos, m.fixos);
   const ex = d.produtos.find((p) => p.custo != null) || { preco: 800, custo: 299 };
   const v = (c) => (c / 100).toFixed(2).replace(".", ",");
   h += `<section class="card"><h2>E se eu mudar o preço?</h2><p class="small muted">Simulação: não muda nada no caderno.</p>
@@ -216,6 +207,25 @@ function telaLucro() {
     <div class="tres" id="sm-saida"></div>
     <div class="formula">Margem = (preço − custo) ÷ preço · Ponto de equilíbrio = fixos ÷ margem · Unidades = ponto de equilíbrio ÷ preço</div></section>`;
   return h;
+}
+
+// Mesma tabela do protótipo (docs/prototipo): linha inteira tocável; sem custo, botão "Informar custo"
+// (à esquerda, e não à direita como lá, para não sumir na rolagem lateral do celular).
+function linhaProduto(p, fixos) {
+  const abrir = `data-act="editar-produto" data-id="${esc(p.id)}"`;
+  if (p.custo == null)
+    return `<tr><td>${esc(p.nome)}</td><td>${brl(p.preco)}</td><td colspan="3" style="text-align:left"><button type="button" class="mini" ${abrir}>Informar custo</button></td></tr>`;
+  const c = contaPE(p.preco, p.custo, fixos);
+  const ruim = c.margem <= 0;
+  return `<tr class="clicavel" ${abrir}><td>${esc(p.nome)}</td><td>${brl(p.preco)}</td><td>${brl(p.custo)}</td><td>${ruim ? '<span class="chip perigo">prejuízo</span>' : `${brl(p.preco - p.custo)} · ${pct(c.margem)}`}</td><td>${ruim || !fixos ? "—" : c.unidades}</td></tr>`;
+}
+
+function secaoProdutos(produtos, fixos) {
+  const corpo = produtos.length
+    ? `<div class="tabela"><table><thead><tr><th>Item</th><th>Preço</th><th>Custo</th><th>Margem</th><th>Pra empatar*</th></tr></thead><tbody>${produtos.map((p) => linhaProduto(p, fixos)).join("")}</tbody></table></div>
+    <p class="small muted">* Quantos seria preciso vender no mês, só desse item, para pagar os custos fixos. No custo entra tudo que acompanha cada venda: ingredientes, saquinho, gás, taxa da maquininha.</p>`
+    : `<div class="lista"><p class="vazio">Cadastre seus produtos com preço e custo.</p></div>`;
+  return `<section class="secao"><div class="secao-head"><div><h2>Margem de cada produto</h2><p class="small muted">toque para mudar preço ou custo</p></div><button class="mini prim" data-act="novo-produto">+ Item</button></div>${corpo}</section>`;
 }
 
 function simular() {
