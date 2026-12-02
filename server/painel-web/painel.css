@@ -599,6 +599,19 @@ button.prim {
 button.perigo {
   color: var(--perigo);
 }
+/* Do protótipo: título de seção com ação à direita e linhas tocáveis. */
+.secao-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+tr.clicavel {
+  cursor: pointer;
+}
+tr.clicavel:hover {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
 button[disabled] {
   opacity: 0.6;
   cursor: wait;

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { resolverProduto, salvarProduto } from "../src/dominio/catalogo.js";
+import { editarProduto, resolverProduto, salvarProduto } from "../src/dominio/catalogo.js";
 import {
   atualizarCliente,
   buscarClientesComSaldo,
@@ -117,6 +117,19 @@ describe("catálogo e contas fixas", () => {
     await expect(salvarProduto(banco, n.id, { nome: "Bolo" })).rejects.toThrow('Produto "Bolo" não existe; informe o preço');
     await expect(salvarProduto(banco, n.id, { nome: " " })).rejects.toThrow('Nome do produto vazio (recebi " "');
     expect(await resolverProduto(banco, n.id, "maracuja")).toMatchObject({ tipo: "unico", como: "apelido" });
+  });
+
+  it("produto: editar pelo id renomeia, mas não para um nome que já existe", async () => {
+    const n = await criarNegocio(banco, "A");
+    const { produto: dudu } = await salvarProduto(banco, n.id, { nome: "Dudu", precoCentavos: 250, custoCentavos: 80 });
+    await salvarProduto(banco, n.id, { nome: "Bolo", precoCentavos: 800 });
+    const r = await editarProduto(banco, n.id, dudu.id, { nome: "Dudu de uva", precoCentavos: 300 });
+    expect(r).toMatchObject({ tipo: "ok", produto: { nome: "Dudu de uva", preco_centavos: 300, custo_centavos: 80 } });
+    expect(await editarProduto(banco, n.id, dudu.id, { nome: "bolo", precoCentavos: 300 })).toEqual({ tipo: "nome_repetido" });
+    const outro = await criarNegocio(banco, "B");
+    expect(await editarProduto(banco, outro.id, dudu.id, { nome: "X", precoCentavos: 1 })).toEqual({ tipo: "nao_encontrado" });
+    // salvarProduto (chat) atualiza pelo nome sem trocar a grafia cadastrada
+    expect((await salvarProduto(banco, n.id, { nome: "DUDU DE UVA", precoCentavos: 350 })).produto.nome).toBe("Dudu de uva");
   });
 
   it("conta fixa: corrigir no mesmo dia troca; dia seguinte fecha a antiga; 0 encerra", async () => {
