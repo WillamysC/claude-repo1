@@ -90,6 +90,18 @@ describe("painel por papel", () => {
   });
 });
 
+describe("catálogo no painel", () => {
+  it("o membro não cadastra, edita nem remove produto (403); a dona sim", async () => {
+    const { neg, daBia, daDona } = await negocioComEquipe();
+    const { produto } = await salvarProduto(banco, neg.id, { nome: "Bolo", precoCentavos: 800, custoCentavos: 300 });
+    expect((await daBia.post("/produtos", { nome: "Dudu", precoCentavos: 250 })).json).toMatchObject({ motivo: "sem_permissao" });
+    expect((await daBia.patch(`/produtos/${produto.id}`, { nome: "Bolo", precoCentavos: 1, custoCentavos: 0 })).status).toBe(403);
+    expect((await daBia.del(`/produtos/${produto.id}`)).status).toBe(403);
+    expect(await contarLinhas(banco, "produto", "ativo and preco_centavos = 800")).toBe(1);
+    expect((await daDona.post("/produtos", { nome: "Dudu", precoCentavos: 250 })).status).toBe(201);
+  });
+});
+
 describe("tela Equipe", () => {
   it("a dona adiciona alguém: links de membro que funcionam e convite pelo WhatsApp com o texto da equipe", async () => {
     const { daDona } = await negocioComEquipe();

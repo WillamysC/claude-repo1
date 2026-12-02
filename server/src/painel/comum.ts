@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { sessaoPorToken, type Sessao } from "../acesso.js";
 import type { Banco } from "../db/banco.js";
 import type { Negocio } from "../dominio/negocio.js";
+import { pode, type Acao } from "../dominio/permissoes.js";
 import type { Log } from "../log.js";
 import { medirUso, resultadoHttp } from "../uso.js";
 
@@ -64,5 +65,18 @@ export function criarComNegocio(banco: Banco, log?: Log): ComNegocio {
       log?.("erro no painel", { erro: e, caminho: c.req.path.replace(/\/api\/painel\/[^/]+/, "/api/painel/…") });
       return c.json({ erro: "Erro no servidor. Tente de novo em instantes." }, 500);
     }
+  };
+}
+
+/**
+ * Só deixa a rota rodar se o papel da pessoa pode fazer a ação; senão, 403. A página também esconde o botão,
+ * mas a regra vale aqui, no servidor (mesma regra do conector: dominio/permissoes.ts).
+ *
+ *   app.post("/api/painel/:token/produtos", comNegocio(exigir("editar_catalogo", rotaSalvarProduto(banco))));
+ */
+export function exigir(acao: Acao, fn: RotaComNegocio): RotaComNegocio {
+  return async (c, neg, sessao) => {
+    if (!pode(sessao.papel, acao)) return c.json({ erro: "Só a dona pode fazer isso.", motivo: "sem_permissao" }, 403);
+    return fn(c, neg, sessao);
   };
 }
