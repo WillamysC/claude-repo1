@@ -57,8 +57,8 @@ const campoForma = (id) =>
 
 /* ----------------------------- Nova venda ----------------------------- */
 
-function folhaVenda(clienteId, manterCarrinho = false) {
-  if (!manterCarrinho) carrinho = [];
+function folhaVenda(clienteId) {
+  carrinho = [];
   abrirFolha(
     "Nova venda",
     `<form id="f-venda" class="stack" style="gap:14px">
@@ -69,9 +69,7 @@ function folhaVenda(clienteId, manterCarrinho = false) {
         (p) =>
           `<button type="button" data-act="cart-add" data-id="${esc(p.id)}">${esc(p.nome)} <span class="muted num">${brl(p.preco)}</span></button>`,
       )
-      .join(
-        "",
-      )}<button type="button" data-act="cart-avulso">+ Avulso</button><button type="button" data-act="produto-na-venda">+ Novo produto</button></div></div>
+      .join("")}<button type="button" data-act="cart-avulso">+ Avulso</button></div></div>
     <div class="carrinho" id="vd-carrinho"></div>
     <div class="total-venda"><span>Total</span><span class="num" id="vd-total">${brl(0)}</span></div>
     <label class="campo">Valor combinado (opcional)<input id="vd-combinado" inputmode="decimal" placeholder="Ex.: 3 por 5,00"></label>
@@ -270,56 +268,63 @@ async function salvarCliente(editar) {
 }
 
 /* ------------------------------- Produtos ------------------------------- */
-
-// Cadastrado de dentro da venda: guarda a cliente escolhida para reabrir a venda com o produto já no carrinho.
-let vendaEmAndamento = null;
+// Folha "Novo item / Editar item" do protótipo (docs/prototipo, folhaCatalogo). Sem o campo de retorno: o servidor não guarda.
 
 function folhaProduto(p) {
-  const editar = Boolean(p);
+  const i = p || { id: "", nome: "", preco: 0, custo: null };
   abrirFolha(
-    editar ? "Editar produto" : "Novo produto",
-    `<form id="f-prod" class="stack" data-id="${editar ? esc(p.id) : ""}">
-    <label class="campo">Nome<input id="pr-nome" value="${esc(p?.nome)}" ${editar ? "readonly" : "required"} maxlength="80" autocomplete="off" placeholder="Ex.: Dudu de morango"></label>
-    <div class="duas"><label class="campo">Preço de venda (R$)<input id="pr-preco" inputmode="decimal" value="${editar ? reaisInput(p.preco) : ""}" placeholder="0,00" required></label>
-    <label class="campo">Custo por unidade (R$, opcional)<input id="pr-custo" inputmode="decimal" value="${p?.custo != null ? reaisInput(p.custo) : ""}" placeholder="0,00"></label></div>
-    <p class="small muted">O custo (ingredientes, embalagem, gás) permite calcular a margem e o lucro do mês.</p>
+    p ? "Editar item" : "Novo item",
+    `<form id="f-prod" class="stack" data-id="${esc(i.id)}">
+    <label class="campo">Nome<input id="pr-nome" value="${esc(i.nome)}" required maxlength="80" autocomplete="off"></label>
+    <div class="duas"><label class="campo">Preço (R$)<input id="pr-preco" inputmode="decimal" value="${i.preco ? reaisInput(i.preco) : ""}" required></label>
+    <label class="campo">Custo por unidade (R$)<input id="pr-custo" inputmode="decimal" value="${i.custo != null ? reaisInput(i.custo) : ""}" placeholder="ingredientes, embalagem…"></label></div>
+    <p class="small muted" id="pr-margem"></p>
     <div id="pr-aviso"></div>
-    <div class="folha-pe">${editar ? '<button type="button" data-act="remover-produto">Remover</button>' : '<button type="button" data-act="fechar">Cancelar</button>'}<button class="prim" type="submit">Salvar</button></div></form>`,
-    () => $(editar ? "#pr-preco" : "#pr-nome").focus(),
+    <div class="folha-pe">${p ? '<button type="button" class="perigo" data-act="remover-produto">Excluir</button>' : ""}<button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Salvar</button></div></form>`,
+    () => {
+      $("#pr-preco").addEventListener("input", mostrarMargem);
+      $("#pr-custo").addEventListener("input", mostrarMargem);
+      mostrarMargem();
+      $("#pr-nome").focus();
+    },
   );
 }
 
-async function salvarProdutoDoPainel() {
+function mostrarMargem() {
+  const pr = lerReais($("#pr-preco").value),
+    txt = $("#pr-custo").value.trim(),
+    cu = txt ? lerReais(txt) : null;
+  $("#pr-margem").innerHTML =
+    cu === null
+      ? "Sem o custo, o Caderninho não calcula seu lucro."
+      : pr > 0 && pr > cu
+        ? `Margem: <b>${brl(pr - cu)}</b> por unidade (${pct((pr - cu) / pr)} do preço).`
+        : `<span style="color:var(--perigo)">Preço igual ou abaixo do custo.</span>`;
+}
+
+async function salvarProdutoDoPainel(id) {
   const nome = $("#pr-nome").value.trim(),
     preco = $("#pr-preco").value.trim(),
     custo = $("#pr-custo").value.trim();
   const avisar = (m) => ($("#pr-aviso").innerHTML = `<p class="aviso">${esc(m)}</p>`);
-  if (!nome) return avisar("Escreva o nome do produto.");
-  if (!preco || !(lerReais(preco) > 0)) return avisar("Informe o preço de venda.");
-  const r = await enviar("POST", "/produtos", { nome, precoCentavos: lerReais(preco), custoCentavos: custo ? lerReais(custo) : null });
+  if (!nome) return avisar("Escreva o nome do item.");
+  if (!preco) return avisar("Informe o preço.");
+  const corpo = { nome, precoCentavos: lerReais(preco), custoCentavos: custo ? lerReais(custo) : null };
+  const r = id ? await enviar("PATCH", `/produtos/${encodeURIComponent(id)}`, corpo) : await enviar("POST", "/produtos", corpo);
   if (!r.ok) return avisar(r.erro || "Não consegui salvar.");
   fecharFolha();
   await carregar();
-  aviso(r.mensagem);
-  if (vendaEmAndamento) voltarParaVenda(r.produtoId);
+  aviso("Item salvo");
 }
 
-function voltarParaVenda(produtoId) {
-  const { clienteId } = vendaEmAndamento;
-  vendaEmAndamento = null;
-  const p = dados.produtos.find((x) => x.id === produtoId);
-  if (p && !carrinho.some((x) => x.produtoId === p.id)) carrinho.push({ produtoId: p.id, nome: p.nome, qtd: 1, preco: p.preco });
-  folhaVenda(clienteId, true);
-}
-
+// O protótipo exclui sem perguntar: o produto só sai do catálogo, as vendas antigas ficam.
 async function removerProdutoDoPainel() {
   const id = $("#f-prod").dataset.id;
-  if (!confirm("Tirar este produto do catálogo? As vendas antigas continuam no histórico.")) return;
   const r = await enviar("DELETE", `/produtos/${encodeURIComponent(id)}`);
-  if (!r.ok) return ($("#pr-aviso").innerHTML = `<p class="aviso">${esc(r.erro || "Não consegui remover.")}</p>`);
+  if (!r.ok) return ($("#pr-aviso").innerHTML = `<p class="aviso">${esc(r.erro || "Não consegui excluir.")}</p>`);
   fecharFolha();
   await carregar();
-  aviso(r.mensagem);
+  aviso("Item excluído");
 }
 
 /* -------------------------------- Eventos -------------------------------- */
@@ -330,8 +335,7 @@ document.addEventListener("click", async (ev) => {
   const d = el.dataset;
   switch (d.act) {
     case "fechar":
-      if (vendaEmAndamento && $("#f-prod")) voltarParaVenda(null);
-      else fecharFolha();
+      fecharFolha();
       break;
     case "nova-venda":
       folhaVenda(rota().tela === "cliente" ? extrato?.cliente.id : undefined);
@@ -346,22 +350,14 @@ document.addEventListener("click", async (ev) => {
       if (extrato) folhaCliente(true);
       break;
     case "novo-produto":
-      vendaEmAndamento = null;
       folhaProduto(null);
       break;
     case "editar-produto":
-      vendaEmAndamento = null;
       folhaProduto(dados.produtos.find((x) => x.id === d.id));
       break;
     case "remover-produto":
       removerProdutoDoPainel();
       break;
-    case "produto-na-venda": {
-      const cli = $("#vd-cli").value;
-      vendaEmAndamento = { clienteId: cli && cli !== "__nova" ? cli : undefined };
-      folhaProduto(null);
-      break;
-    }
     case "cart-add": {
       const p = dados.produtos.find((x) => x.id === d.id);
       if (!p) break;
@@ -406,7 +402,7 @@ document.addEventListener("submit", (ev) => {
   if (ev.target.id === "f-venda") salvarVenda();
   else if (ev.target.id === "f-pag") salvarPagamento();
   else if (ev.target.id === "f-cli") salvarCliente(Boolean(ev.target.dataset.editar));
-  else if (ev.target.id === "f-prod") salvarProdutoDoPainel();
+  else if (ev.target.id === "f-prod") salvarProdutoDoPainel(ev.target.dataset.id);
 });
 folha().addEventListener("click", (ev) => {
   if (ev.target === folha()) fecharFolha();

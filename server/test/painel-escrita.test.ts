@@ -182,6 +182,19 @@ describe("painel: produtos", () => {
     expect(d2.produtos.find((p) => p.id === r.json.produtoId)).toMatchObject({ preco: 300, custo: null });
   });
 
+  it("edita pelo id: renomeia, recusa nome repetido e produto inexistente", async () => {
+    const { bolo, post, patch, base } = await preparar();
+    await post("/produtos", { nome: "Dudu", precoCentavos: 250 });
+    const r = await patch(`/produtos/${bolo.id}`, { nome: "Bolo no pote", precoCentavos: 900, custoCentavos: 350 });
+    expect(r.status).toBe(200);
+    expect(r.json.mensagem).toBe("✅ Produto atualizado: Bolo no pote");
+    const d = (await (await app.request(base)).json()) as ResumoPainel;
+    expect(d.produtos.find((p) => p.id === bolo.id)).toMatchObject({ nome: "Bolo no pote", preco: 900, custo: 350 });
+    expect((await patch(`/produtos/${bolo.id}`, { nome: "dudu", precoCentavos: 900 })).status).toBe(409);
+    expect((await patch("/produtos/00000000-0000-4000-8000-000000000000", { nome: "X", precoCentavos: 1 })).status).toBe(404);
+    expect((await patch("/produtos/nao-e-id", { nome: "X", precoCentavos: 1 })).status).toBe(400);
+  });
+
   it("recusas: sem nome, sem preço, preço negativo; nada fica gravado", async () => {
     const { n, post } = await preparar();
     expect((await post("/produtos", { nome: " ", precoCentavos: 100 })).status).toBe(400);

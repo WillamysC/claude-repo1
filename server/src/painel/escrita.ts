@@ -18,6 +18,7 @@ import type { ComNegocio } from "./comum.js";
  *   POST  /api/painel/<token>/clientes
  *   PATCH /api/painel/<token>/clientes/<id>
  *   POST  /api/painel/<token>/produtos
+ *   PATCH /api/painel/<token>/produtos/<id>
  *   DELETE /api/painel/<token>/produtos/<id>
  *
  *   montarEscrita(app, banco, criarComNegocio(banco, log));

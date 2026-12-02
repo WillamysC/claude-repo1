@@ -75,13 +75,34 @@ async function produtoComNome(c: Conexao, negocioId: string, nome: string): Prom
   return r.rows[0];
 }
 
-async function atualizarProduto(c: Conexao, produtoId: string, p: DadosProduto): Promise<Produto> {
+/** O produto editado, ou por que não deu. */
+export type EdicaoProduto = { tipo: "ok"; produto: Produto } | { tipo: "nao_encontrado" } | { tipo: "nome_repetido" };
+
+/**
+ * Edita o produto pelo id, inclusive o nome (o painel renomeia; o chat só atualiza pelo nome em salvarProduto).
+ *
+ *   const r = await editarProduto(banco, neg.id, dudu.id, { nome: "Dudu de uva", precoCentavos: 300 }); // r.tipo === "ok"
+ */
+export async function editarProduto(c: Conexao, negocioId: string, produtoId: string, p: DadosProduto): Promise<EdicaoProduto> {
+  const nome = validarProduto(p);
+  const r = await c.query<Produto>(`select ${COLUNAS_PRODUTO} from produto where negocio_id = $1 and id = $2 and ativo`, [
+    negocioId,
+    produtoId,
+  ]);
+  if (!r.rows[0]) return { tipo: "nao_encontrado" };
+  const outro = await produtoComNome(c, negocioId, nome);
+  if (outro && outro.id !== produtoId) return { tipo: "nome_repetido" };
+  return { tipo: "ok", produto: await atualizarProduto(c, produtoId, p, nome) };
+}
+
+/** `novoNome` só vem da edição por id; salvarProduto mantém a grafia já cadastrada. */
+async function atualizarProduto(c: Conexao, produtoId: string, p: DadosProduto, novoNome?: string): Promise<Produto> {
   const r = await c.query<Produto>(
-    `update produto set preco_centavos = coalesce($2, preco_centavos),
+    `update produto set preco_centavos = coalesce($2, preco_centavos), nome = coalesce($6, nome),
             custo_centavos = case when $3::boolean then $4 else custo_centavos end,
             apelidos = case when $5::text[] is null then apelidos else (select array_agg(distinct a) from unnest(apelidos || $5::text[]) a) end
       where id = $1 returning ${COLUNAS_PRODUTO}`,
-    [produtoId, p.precoCentavos ?? null, p.custoCentavos !== undefined, p.custoCentavos ?? null, p.apelidos ?? null],
+    [produtoId, p.precoCentavos ?? null, p.custoCentavos !== undefined, p.custoCentavos ?? null, p.apelidos ?? null, novoNome ?? null],
   );
   return r.rows[0]!;
 }

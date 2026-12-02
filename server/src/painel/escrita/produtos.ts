@@ -1,7 +1,7 @@
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { Banco } from "../../db/banco.js";
-import { removerProduto, salvarProduto, type DadosProduto } from "../../dominio/catalogo.js";
+import { editarProduto, removerProduto, salvarProduto, type DadosProduto } from "../../dominio/catalogo.js";
 import type { ComNegocio, RotaComNegocio } from "../comum.js";
 import { Centavos, lerCorpoJson, Nome, Uuid } from "./validacao.js";
 
@@ -22,13 +22,14 @@ export function dadosDoProduto(p: NovoProduto): DadosProduto {
 }
 
 /**
- * POST produtos (cadastrar ou atualizar pelo nome) e DELETE produtos/<id> (tirar do catálogo).
+ * POST produtos (cadastrar ou atualizar pelo nome), PATCH produtos/<id> (editar, inclusive o nome) e DELETE produtos/<id>.
  * Antes só dava para cadastrar produto pelo chat; o painel vendia só o que já estava no catálogo.
  *
  *   montarProdutos(app, banco, comNegocio);
  */
 export function montarProdutos(app: Hono, banco: Banco, comNegocio: ComNegocio): void {
   app.post("/api/painel/:token/produtos", comNegocio(rotaSalvarProduto(banco)));
+  app.patch("/api/painel/:token/produtos/:id", comNegocio(rotaEditarProduto(banco)));
   app.delete("/api/painel/:token/produtos/:id", comNegocio(rotaRemoverProduto(banco)));
 }
 
@@ -42,11 +43,31 @@ function rotaSalvarProduto(banco: Banco): RotaComNegocio {
   };
 }
 
+/** O id da URL, ou a resposta 400 explicando o formato. */
+function idDoProduto(c: Context): { id: string } | { erro: Response } {
+  const id = c.req.param("id") ?? "";
+  if (Uuid.safeParse(id).success) return { id };
+  return { erro: c.json({ erro: `Produto inválido (recebi "${id}"; esperado um id)` }, 400) };
+}
+
+function rotaEditarProduto(banco: Banco): RotaComNegocio {
+  return async (c, neg) => {
+    const alvo = idDoProduto(c);
+    if ("erro" in alvo) return alvo.erro;
+    const b = await lerCorpoJson(c, NovoProduto);
+    if (!b.ok) return c.json({ erro: b.erro }, 400);
+    const r = await editarProduto(banco, neg.id, alvo.id, dadosDoProduto(b.valor));
+    if (r.tipo === "nao_encontrado") return c.json({ erro: "Produto não encontrado." }, 404);
+    if (r.tipo === "nome_repetido") return c.json({ erro: `Já existe produto chamado "${b.valor.nome}".` }, 409);
+    return c.json({ mensagem: `✅ Produto atualizado: ${r.produto.nome}`, produtoId: r.produto.id });
+  };
+}
+
 function rotaRemoverProduto(banco: Banco): RotaComNegocio {
   return async (c, neg) => {
-    const id = c.req.param("id") ?? "";
-    if (!Uuid.safeParse(id).success) return c.json({ erro: `Produto inválido (recebi "${id}"; esperado um id)` }, 400);
-    if (!(await removerProduto(banco, neg.id, id))) return c.json({ erro: "Produto não encontrado." }, 404);
+    const alvo = idDoProduto(c);
+    if ("erro" in alvo) return alvo.erro;
+    if (!(await removerProduto(banco, neg.id, alvo.id))) return c.json({ erro: "Produto não encontrado." }, 404);
     return c.json({ mensagem: "✅ Produto saiu do catálogo. As vendas antigas continuam no histórico." });
   };
 }
