@@ -60,7 +60,9 @@ npm run criar-acesso -- "Dudus da Vila"   # cria o negócio e mostra o link do c
 
 O link aparece **uma vez só**. Trate como senha: quem tem o link mexe no caderno. Para trocar (link vazou, celular perdido): **Novos links da dona** no console do admin, ou `npm run criar-acesso -- --negocio <id> --revogar-antigos`.
 
-O **console do admin** (`/admin/<código>`, fase 6b) lista os negócios com as contagens de uso (sem fiado, clientes nem valores), cria negócio com a dona e o convite pelo WhatsApp, suspende e reativa, troca os links da dona e registra cada ação em `auditoria_admin`.
+O **console do admin** (`/admin/<código>`, fase 6b) lista os negócios com as contagens de uso (sem fiado, clientes nem valores), cria negócio com a dona e o convite pelo WhatsApp, suspende e reativa, troca os links da dona, libera a tela Equipe do painel e registra cada ação em `auditoria_admin`.
+
+Com a **tela Equipe** liberada (fase 6c), a dona adiciona pessoas pelo painel, cada uma com os próprios links. Quem é da equipe anota e cobra, mas não vê lucro, custos nem configurações, e só desfaz o que ela mesma anotou.
 
 ## Publicar
 

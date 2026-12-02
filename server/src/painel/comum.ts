@@ -1,7 +1,8 @@
 import type { Context } from "hono";
-import { negocioPorToken } from "../acesso.js";
+import { sessaoPorToken, type Sessao } from "../acesso.js";
 import type { Banco } from "../db/banco.js";
 import type { Negocio } from "../dominio/negocio.js";
+import { pode, type Acao } from "../dominio/permissoes.js";
 import type { Log } from "../log.js";
 import { medirUso, resultadoHttp } from "../uso.js";
 
@@ -18,8 +19,8 @@ export const CSP_PAGINA =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
   "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-/** Rota da API do painel que já recebe o negócio dono do link. */
-export type RotaComNegocio = (c: Context, neg: Negocio) => Promise<Response>;
+/** Rota da API do painel que já recebe o negócio do link e a sessão (pessoa e papel). */
+export type RotaComNegocio = (c: Context, neg: Negocio, sessao: Sessao) => Promise<Response>;
 export type ComNegocio = (fn: RotaComNegocio) => (c: Context) => Promise<Response>;
 
 /**
@@ -51,18 +52,31 @@ export function criarComNegocio(banco: Banco, log?: Log): ComNegocio {
   return (fn) => async (c) => {
     aplicarCabecalhosSeguros(c);
     try {
-      const neg = await negocioPorToken(banco, c.req.param("token") ?? "", "painel");
-      if (!neg) return c.json({ erro: "Link vencido ou inválido. Peça um novo no chat." }, 401);
-      const alvo = { banco, negocioId: neg.id, canal: "painel" as const };
+      const sessao = await sessaoPorToken(banco, c.req.param("token") ?? "", "painel");
+      if (!sessao) return c.json({ erro: "Link vencido ou inválido. Peça um novo no chat." }, 401);
+      const alvo = { banco, negocioId: sessao.negocio.id, canal: "painel" as const };
       return await medirUso(
         alvo,
         acaoDoPainel(c),
-        () => fn(c, neg),
+        () => fn(c, sessao.negocio, sessao),
         (r) => resultadoHttp(r.status),
       );
     } catch (e) {
       log?.("erro no painel", { erro: e, caminho: c.req.path.replace(/\/api\/painel\/[^/]+/, "/api/painel/…") });
       return c.json({ erro: "Erro no servidor. Tente de novo em instantes." }, 500);
     }
+  };
+}
+
+/**
+ * Só deixa a rota rodar se o papel da pessoa pode fazer a ação; senão, 403. A página também esconde o botão,
+ * mas a regra vale aqui, no servidor (mesma regra do conector: dominio/permissoes.ts).
+ *
+ *   app.post("/api/painel/:token/produtos", comNegocio(exigir("editar_catalogo", rotaSalvarProduto(banco))));
+ */
+export function exigir(acao: Acao, fn: RotaComNegocio): RotaComNegocio {
+  return async (c, neg, sessao) => {
+    if (!pode(sessao.papel, acao)) return c.json({ erro: "Só a dona pode fazer isso.", motivo: "sem_permissao" }, 403);
+    return fn(c, neg, sessao);
   };
 }

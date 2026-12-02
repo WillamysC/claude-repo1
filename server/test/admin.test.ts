@@ -6,7 +6,7 @@ import { adicionarMembro, criarUsuario, listarEquipe } from "../src/dominio/equi
 import { registrarCompra } from "../src/dominio/livro.js";
 import { acoesDoNegocio, semanasDoNegocio } from "../src/dominio/metricas.js";
 import { criarNegocio } from "../src/dominio/negocio.js";
-import { textoConviteDona, tornarAdmin } from "../src/dominio/plataforma.js";
+import { textoConvite, tornarAdmin } from "../src/dominio/plataforma.js";
 import { registrarUso } from "../src/uso.js";
 import { contarLinhas, criarBancoDeTeste, limparBanco } from "./apoio/banco-de-teste.js";
 
@@ -162,12 +162,15 @@ describe("métricas por semana", () => {
   });
 });
 
-describe("convite da dona", () => {
+describe("convite", () => {
   it("traz os dois links e o aviso de guardar como senha", () => {
-    const t = textoConviteDona("Dudus da Vila", "Lúcia", { mcp: "https://x/mcp/a", painel: "https://x/painel/b" });
+    const t = textoConvite("Dudus da Vila", "Lúcia", { mcp: "https://x/mcp/a", painel: "https://x/painel/b" });
     expect(t).toMatch(/^Oi, Lúcia! O Caderninho do Dudus da Vila está pronto\./);
     expect(t).toContain("https://x/mcp/a");
     expect(t).toContain("https://x/painel/b");
-    expect(textoConviteDona("X", null, { mcp: "m", painel: "p" })).toMatch(/^Oi! /);
+    expect(textoConvite("X", null, { mcp: "m", painel: "p" })).toMatch(/^Oi! /);
+    expect(textoConvite("Dudus", "Bia", { mcp: "m", painel: "p" }, "equipe")).toMatch(
+      /^Oi, Bia! Você agora faz parte da equipe do Caderninho do Dudus\./,
+    );
   });
 });

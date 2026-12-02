@@ -8,8 +8,8 @@ import { criarNegocio, type Negocio, type SituacaoNegocio } from "./negocio.js";
  * O admin não lê fiado nem clientes: aqui só há cadastro, situação e links.
  */
 
-/** Links novos da dona: os tokens aparecem só aqui; quem chama monta o endereço. */
-export interface TokensDaDona {
+/** Links novos de uma pessoa (conector e painel): os tokens aparecem só aqui; quem chama monta o endereço. */
+export interface TokensDaPessoa {
   mcp: string;
   painel: string;
 }
@@ -26,7 +26,7 @@ export async function criarNegocioPeloAdmin(
   c: Conexao,
   nome: string,
   dona: NovaPessoa,
-): Promise<{ negocio: Negocio; tokens: TokensDaDona }> {
+): Promise<{ negocio: Negocio; tokens: TokensDaPessoa }> {
   const negocio = await criarNegocio(c, nome, dona);
   const tokens = (await novosLinksDaDona(c, negocio.id))!;
   return { negocio, tokens };
@@ -38,17 +38,20 @@ export async function criarNegocioPeloAdmin(
  *
  *   const tokens = await novosLinksDaDona(t, neg.id);
  */
-export async function novosLinksDaDona(c: Conexao, negocioId: string): Promise<TokensDaDona | null> {
+export async function novosLinksDaDona(c: Conexao, negocioId: string): Promise<TokensDaPessoa | null> {
   const dona = await donoPrincipal(c, negocioId);
-  if (!dona) return null;
-  await revogarAcessos(c, negocioId, undefined, dona.id);
-  const mcp = await criarAcesso(c, negocioId, { usuarioId: dona.id, descricao: "pelo admin" });
-  const painel = await criarAcesso(c, negocioId, {
-    usuarioId: dona.id,
-    escopo: "painel",
-    validadeDias: VALIDADE_PAINEL_CONVITE_DIAS,
-    descricao: "pelo admin",
-  });
+  return dona ? novosLinksDaPessoa(c, negocioId, dona.id, "pelo admin") : null;
+}
+
+/**
+ * Revoga os links de uma pessoa da equipe e gera novos (conector e painel). Os das outras pessoas continuam.
+ *
+ *   const tokens = await novosLinksDaPessoa(t, neg.id, bia.id, "convite da dona");
+ */
+export async function novosLinksDaPessoa(c: Conexao, negocioId: string, usuarioId: string, descricao: string): Promise<TokensDaPessoa> {
+  await revogarAcessos(c, negocioId, undefined, usuarioId);
+  const mcp = await criarAcesso(c, negocioId, { usuarioId, descricao });
+  const painel = await criarAcesso(c, negocioId, { usuarioId, escopo: "painel", validadeDias: VALIDADE_PAINEL_CONVITE_DIAS, descricao });
   return { mcp, painel };
 }
 
@@ -64,13 +67,33 @@ export async function mudarSituacao(c: Conexao, negocioId: string, situacao: Sit
 }
 
 /**
- * Mensagem de boas-vindas para a dona, com os dois links. Vai pelo WhatsApp de quem administra.
+ * Libera (ou fecha) a tela Equipe do painel para a dona. Fechar não tira ninguém da equipe.
+ * Devolve false se o negócio não existe.
  *
- *   textoConviteDona("Dudus da Vila", "Lúcia", { mcp: "https://x/mcp/a", painel: "https://x/painel/b" })
+ *   await liberarEquipe(t, neg.id, true);
  */
-export function textoConviteDona(negocio: string, dona: string | null, links: { mcp: string; painel: string }): string {
+export async function liberarEquipe(c: Conexao, negocioId: string, liberada: boolean): Promise<boolean> {
+  const r = await c.query("update negocio set equipe_liberada = $2 where id = $1", [negocioId, liberada]);
+  return (r.rowCount ?? 0) > 0;
+}
+
+/**
+ * Mensagem de boas-vindas com os dois links, para a dona (vai pelo WhatsApp do admin) ou para alguém da equipe
+ * (vai pelo WhatsApp da dona).
+ *
+ *   textoConvite("Dudus da Vila", "Lúcia", { mcp: "https://x/mcp/a", painel: "https://x/painel/b" })
+ *   textoConvite("Dudus da Vila", "Bia", links, "equipe") // "Oi, Bia! Você agora faz parte da equipe do Caderninho do Dudus da Vila."
+ */
+export function textoConvite(
+  negocio: string,
+  nome: string | null,
+  links: { mcp: string; painel: string },
+  para: "dona" | "equipe" = "dona",
+): string {
+  const abertura =
+    para === "dona" ? `O Caderninho do ${negocio} está pronto.` : `Você agora faz parte da equipe do Caderninho do ${negocio}.`;
   return [
-    `Oi${dona ? `, ${dona}` : ""}! O Caderninho do ${negocio} está pronto.`,
+    `Oi${nome ? `, ${nome}` : ""}! ${abertura}`,
     `Para anotar pelo Claude ou ChatGPT, adicione este conector:\n${links.mcp}`,
     `Para ver e anotar pelo celular, abra o painel (vale 30 dias; depois peça outro no chat):\n${links.painel}`,
     "Guarde os dois links como senha: quem tiver o link mexe no caderno.",

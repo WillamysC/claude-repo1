@@ -5,6 +5,7 @@ import type { Banco, Conexao } from "../../db/banco.js";
 import type { Cliente } from "../../dominio/clientes.js";
 import { centavosDeReais, type Centavos } from "../../dominio/dinheiro.js";
 import { FORMAS_PAGAMENTO } from "../../dominio/livro.js";
+import type { Papel } from "../../dominio/equipe.js";
 import type { Negocio } from "../../dominio/negocio.js";
 import { dataDaOperacao } from "../../dominio/operacoes.js";
 import type { Resolucao } from "../../dominio/resolucao.js";
@@ -14,8 +15,10 @@ export interface Contexto {
   s: McpServer;
   banco: Banco;
   neg: Negocio;
-  /** Pessoa do link (fase 6): links que ela pedir (painel) são dela. */
+  /** Pessoa do link (fase 6): é a autora do que anotar, e os links que pedir (painel) são dela. */
   usuarioId: string;
+  /** Papel dela no negócio; decide, por exemplo, se desfaz o que outra pessoa anotou. */
+  papel: Papel;
   /** Roda numa transação: ou grava tudo, ou nada. */
   tx: <T>(fn: (c: Conexao) => Promise<T>) => Promise<T>;
   /** Endereço público do servidor, para montar links. */

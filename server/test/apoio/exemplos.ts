@@ -29,6 +29,7 @@ export function exemploNegocio(extra: Partial<Negocio> = {}): Negocio {
     fuso: "America/Recife",
     meta_lucro_centavos: null,
     situacao: "ativo",
+    equipe_liberada: false,
     ...extra,
   };
 }
@@ -50,6 +51,7 @@ export function exemploLancamento(extra: Partial<Lancamento> = {}): Lancamento {
     forma: null,
     ocorreu_em: "2026-11-12",
     estorna_id: null,
+    autor_id: null,
     criado_em: new Date("2026-11-12T12:00:00Z"),
     ...extra,
   };

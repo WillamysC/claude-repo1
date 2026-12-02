@@ -125,7 +125,7 @@ describe("estáticos do painel", () => {
   it("carrega só css/js com nome simples, além do index.html", () => {
     const p = carregarPainelWeb(new URL("../painel-web/", import.meta.url));
     expect(p.html).toContain("<title>Caderninho</title>");
-    expect([...p.estaticos.keys()].sort()).toEqual(["acoes.js", "app.js", "painel.css", "telas.js", "util.js"]);
+    expect([...p.estaticos.keys()].sort()).toEqual(["acoes.js", "app.js", "equipe.js", "painel.css", "telas.js", "util.js"]);
     expect(p.estaticos.get("painel.css")!.tipo).toMatch(/text\/css/);
   });
 });

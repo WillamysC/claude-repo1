@@ -16,6 +16,7 @@ import {
 } from "../dominio/livro.js";
 import type { ResultadoPeriodo } from "../dominio/lucro.js";
 import { temPix, type Negocio } from "../dominio/negocio.js";
+import { nomesDaEquipe } from "../dominio/equipe.js";
 import { calcularMes, montarCobranca, type Cobranca, type Mes } from "../dominio/relatorios.js";
 
 const HISTORICO_MAXIMO = 100;
@@ -81,6 +82,8 @@ export interface HistoricoPainel {
   valor: Centavos;
   forma: Lancamento["forma"];
   itens: ItemCompra[];
+  /** Quem anotou, pelo nome (fase 6c); null nos lançamentos antigos. */
+  autor: string | null;
 }
 
 export interface ExtratoPainel {
@@ -210,9 +213,10 @@ const abertoDoPainel = (a: Aberto): AbertoPainel => ({
 /**
  * Uma linha do histórico do painel. `fiado` só existe em compra; `valor` é sempre positivo.
  *
- *   historicoDoPainel(pagamento) // { tipo: "pagamento", valor: 500, fiado: null, ... }
+ *   historicoDoPainel(pagamento) // { tipo: "pagamento", valor: 500, fiado: null, autor: null, ... }
+ *   historicoDoPainel(venda, nomes) // { ..., autor: "Bia" }
  */
-export function historicoDoPainel(l: Lancamento): HistoricoPainel {
+export function historicoDoPainel(l: Lancamento, nomes: ReadonlyMap<string, string> = new Map()): HistoricoPainel {
   return {
     data: l.ocorreu_em,
     tipo: l.tipo,
@@ -221,6 +225,7 @@ export function historicoDoPainel(l: Lancamento): HistoricoPainel {
     valor: Math.abs(l.valor_centavos),
     forma: l.forma,
     itens: l.itens ?? [],
+    autor: l.autor_id ? (nomes.get(l.autor_id) ?? null) : null,
   };
 }
 
@@ -232,17 +237,22 @@ export function historicoDoPainel(l: Lancamento): HistoricoPainel {
 export async function montarExtratoPainel(c: Conexao, neg: Negocio, clienteId: string): Promise<ExtratoPainel | null> {
   const cli = await clientePorId(c, neg.id, clienteId, true);
   if (!cli) return null;
-  const [s, abertos, lancs, cob] = await Promise.all([
+  const [s, abertos, lancs, cob, nomes] = await Promise.all([
     saldo(c, cli.id),
     emAberto(c, cli.id),
     lancamentosValidos(c, cli.id),
     montarCobranca(c, neg, cli),
+    nomesDaEquipe(c, neg.id),
   ]);
   return {
     cliente: fichaDoPainel(cli),
     saldo: s,
     abertos: abertos.map(abertoDoPainel),
-    historico: lancs.slice().reverse().slice(0, HISTORICO_MAXIMO).map(historicoDoPainel),
+    historico: lancs
+      .slice()
+      .reverse()
+      .slice(0, HISTORICO_MAXIMO)
+      .map((l) => historicoDoPainel(l, nomes)),
     cobranca: cobrancaResumida(cob),
   };
 }

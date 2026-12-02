@@ -17,6 +17,7 @@ function renderAbas(atual) {
     ["lucro", "Lucro"],
   ];
   $("#abas").innerHTML = ab
+    .filter(([k]) => k !== "lucro" || dados.voce.verLucro)
     .map(([k, r]) =>
       k === "vender"
         ? `<button type="button" class="vender" data-act="nova-venda"><span class="bola">${ICONES.vender}</span>${r}</button>`
@@ -57,11 +58,14 @@ function telaInicio() {
     <div class="stat fiado"><span class="eyebrow">No fiado</span><b>${brl(d.fiado.total)}</b><span class="small">${d.fiado.devedores.length} cliente${d.fiado.devedores.length === 1 ? "" : "s"}</span></div>
     <div class="stat"><span class="eyebrow">Vendido em ${esc(m.nome)}</span><b>${brl(m.receita)}</b><span class="small muted">${m.vendas} venda${m.vendas === 1 ? "" : "s"}</span></div>
     <div class="stat"><span class="eyebrow">Recebido em ${esc(m.nome)}</span><b>${brl(m.recebido)}</b><span class="small muted">na hora + pagamentos</span></div></section>`;
-  h += cartaoMeta(m);
+  if (d.voce.verLucro) h += cartaoMeta(m);
+  if (d.voce.gerirEquipe)
+    h += `<a class="card" href="#equipe" style="text-decoration:none;color:inherit"><span class="eyebrow">Equipe</span><b>Quem anota no caderno</b>
+      <span class="small muted">Adicione ajudantes, cada uma com o próprio link. Lucro e custos continuam só seus.</span></a>`;
   h += `<section class="secao"><div><h2>Pra cobrar</h2><p class="small muted">fiado com 7 dias ou mais</p></div><div class="lista">${
     cobrar.length ? cobrar.slice(0, 8).map(itemDevedor).join("") : `<p class="vazio">Ninguém com fiado atrasado. 👌</p>`
   }</div></section>`;
-  if (!d.negocio.temPix)
+  if (!d.negocio.temPix && d.voce.papel === "dono")
     h += `<p class="aviso">A cobrança sai sem Pix. Para incluir, diga no chat sua chave Pix, o nome do recebedor e a cidade.</p>`;
   return h;
 }
@@ -137,7 +141,7 @@ function telaCliente() {
         l.tipo === "pagamento"
           ? `<span class="valor" style="color:var(--ok)">− ${brl(l.valor)}</span>`
           : `<span class="valor">${brl(l.total ?? l.valor)}</span>`;
-      return `<div class="item" style="align-items:flex-start"><span class="marca ${tipo}"></span><div class="grow"><p>${esc(desc)}</p><p class="small muted">${dataLonga(l.data)}${sub ? " · " + sub : ""}</p></div>${val}</div>`;
+      return `<div class="item" style="align-items:flex-start"><span class="marca ${tipo}"></span><div class="grow"><p>${esc(desc)}</p><p class="small muted">${dataLonga(l.data)}${sub ? " · " + sub : ""}${dados.voce.mostrarAutor && l.autor ? ` · por ${esc(l.autor)}` : ""}</p></div>${val}</div>`;
     })
     .join("");
   return `<header class="top"><a class="link" href="#clientes">‹ Clientes</a><div class="row" style="gap:6px"><button class="mini" data-act="editar-cliente">Editar</button><button class="mini" data-act="atualizar">Atualizar</button></div></header>

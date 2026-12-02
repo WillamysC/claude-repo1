@@ -4,6 +4,7 @@ import { transacao, type Banco, type Conexao } from "../../db/banco.js";
 import { listarProdutos, type Produto } from "../../dominio/catalogo.js";
 import { clientePorId, criarCliente, nomeJaExiste, type Cliente } from "../../dominio/clientes.js";
 import type { ItemCompra } from "../../dominio/livro.js";
+import { pode } from "../../dominio/permissoes.js";
 import { anotarPagamento, anotarVenda, dataDaOperacao, desfazerUltimo, Recusou, type VendaAnotada } from "../../dominio/operacoes.js";
 import { confirmacaoCompra, confirmacaoEstorno, confirmacaoPagamento, semRodape } from "../../dominio/textos.js";
 import type { ComNegocio, RotaComNegocio } from "../comum.js";
@@ -82,7 +83,13 @@ async function clienteDaVenda(t: Conexao, negocioId: string, v: Venda): Promise<
   return criarCliente(t, negocioId, novo.nome, { telefone: f.valor });
 }
 
-async function venderNaTransacao(t: Conexao, negocioId: string, v: Venda, data: string): Promise<{ cli: Cliente; r: VendaAnotada }> {
+async function venderNaTransacao(
+  t: Conexao,
+  negocioId: string,
+  v: Venda,
+  data: string,
+  autorId: string,
+): Promise<{ cli: Cliente; r: VendaAnotada }> {
   const cli = await clienteDaVenda(t, negocioId, v);
   const catalogo = new Map((await listarProdutos(t, negocioId)).map((p) => [p.id, p]));
   const itens = v.itens.map((it) => itemDaVenda(it, catalogo));
@@ -95,6 +102,7 @@ async function venderNaTransacao(t: Conexao, negocioId: string, v: Venda, data: 
     data,
     confirmarRepeticao: v.confirmarRepeticao,
     origem: "painel",
+    autorId,
   });
   if (!r.ok) throw new Recusou(r);
   return { cli, r };
@@ -110,8 +118,9 @@ export function montarVendas(app: Hono, banco: Banco, comNegocio: ComNegocio): v
   app.post("/api/painel/:token/pagamentos", comNegocio(rotaPagamento(banco)));
   app.post(
     "/api/painel/:token/desfazer",
-    comNegocio(async (c, neg) => {
-      const r = await transacao(banco, (t) => desfazerUltimo(t, neg.id, "painel"));
+    comNegocio(async (c, neg, sessao) => {
+      const quem = { autorId: sessao.usuarioId, podeDesfazerDosOutros: pode(sessao.papel, "desfazer_dos_outros") };
+      const r = await transacao(banco, (t) => desfazerUltimo(t, neg.id, "painel", quem));
       if (!r.ok) return responderRecusa(c, r);
       return c.json({ mensagem: confirmacaoEstorno(r.cliente, r.estornado, r.saldo), clienteId: r.cliente.id, saldo: r.saldo });
     }),
@@ -119,7 +128,7 @@ export function montarVendas(app: Hono, banco: Banco, comNegocio: ComNegocio): v
 }
 
 function rotaVenda(banco: Banco): RotaComNegocio {
-  return async (c, neg) => {
+  return async (c, neg, sessao) => {
     const b = await lerCorpoJson(c, Venda);
     if (!b.ok) return c.json({ erro: b.erro }, 400);
     const v = b.valor;
@@ -127,7 +136,7 @@ function rotaVenda(banco: Banco): RotaComNegocio {
     const d = dataDaOperacao(neg.fuso, v.data);
     if (!d.ok) return responderRecusa(c, d);
     try {
-      const { cli, r } = await transacao(banco, (t) => venderNaTransacao(t, neg.id, v, d.data));
+      const { cli, r } = await transacao(banco, (t) => venderNaTransacao(t, neg.id, v, d.data, sessao.usuarioId));
       const mensagem = semRodape(confirmacaoCompra(cli, r.lancamento, r.saldo));
       return c.json(
         { mensagem, clienteId: cli.id, saldo: r.saldo, passouLimite: r.passouLimite, clienteNova: Boolean(v.clienteNovo) },
@@ -140,7 +149,7 @@ function rotaVenda(banco: Banco): RotaComNegocio {
   };
 }
 
-async function pagarNaTransacao(t: Conexao, c: Context, negocioId: string, p: Pagamento, data: string): Promise<Response> {
+async function pagarNaTransacao(t: Conexao, c: Context, negocioId: string, p: Pagamento, data: string, autorId: string): Promise<Response> {
   const cli = await clientePorId(t, negocioId, p.clienteId);
   if (!cli) return c.json({ erro: "Cliente não encontrada." }, 404);
   const r = await anotarPagamento(t, negocioId, {
@@ -150,17 +159,18 @@ async function pagarNaTransacao(t: Conexao, c: Context, negocioId: string, p: Pa
     forma: p.forma,
     data,
     origem: "painel",
+    autorId,
   });
   if (!r.ok) return responderRecusa(c, r);
   return c.json({ mensagem: semRodape(confirmacaoPagamento(cli, r.valor, r.saldo)), clienteId: cli.id, saldo: r.saldo }, 201);
 }
 
 function rotaPagamento(banco: Banco): RotaComNegocio {
-  return async (c, neg) => {
+  return async (c, neg, sessao) => {
     const b = await lerCorpoJson(c, Pagamento);
     if (!b.ok) return c.json({ erro: b.erro }, 400);
     const d = dataDaOperacao(neg.fuso, b.valor.data);
     if (!d.ok) return responderRecusa(c, d);
-    return transacao(banco, (t) => pagarNaTransacao(t, c, neg.id, b.valor, d.data));
+    return transacao(banco, (t) => pagarNaTransacao(t, c, neg.id, b.valor, d.data, sessao.usuarioId));
   };
 }

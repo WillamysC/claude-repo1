@@ -10,6 +10,7 @@ export interface NegocioNoAdmin {
   id: string;
   nome: string | null;
   situacao: SituacaoNegocio;
+  equipe_liberada: boolean;
   criado_em: Date;
   membros: number;
   clientes: number;
@@ -46,7 +47,7 @@ export interface AcaoNaSemana {
  */
 export async function listarNegociosAdmin(c: Conexao): Promise<NegocioNoAdmin[]> {
   const r = await c.query<NegocioNoAdmin>(
-    `select n.id, n.nome, n.situacao, n.criado_em,
+    `select n.id, n.nome, n.situacao, n.equipe_liberada, n.criado_em,
             (select count(*) from membro m where m.negocio_id = n.id and m.removido_em is null)::int as membros,
             (select count(*) from cliente c where c.negocio_id = n.id)::int as clientes,
             u.ultimo_uso, coalesce(u.dias, 0)::int as dias_com_uso_7d, coalesce(u.recusas, 0)::int as recusas_7d,

@@ -9,6 +9,7 @@ const dataHora = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateSty
 const NOMES_ACAO = {
   criar_negocio: "criou o negócio",
   mudar_situacao: "mudou a situação para",
+  liberar_equipe: "deixou a tela Equipe",
   novos_links_dona: "gerou links novos da dona",
 };
 const PAPEL = { dono: "dona", membro: "membro" };
@@ -42,6 +43,8 @@ function cartaoNegocio(n) {
     <div class="acoes">
       <button class="leve" data-acao="detalhe" data-id="${esc(n.id)}">Ver semanas</button>
       <button class="leve" data-acao="links" data-id="${esc(n.id)}">Novos links da dona</button>
+      <button class="leve" data-acao="equipe" data-id="${esc(n.id)}" data-liberar="${n.equipe_liberada ? "" : "1"}">
+        ${n.equipe_liberada ? "Fechar tela Equipe" : "Liberar tela Equipe"}</button>
       <button class="${suspenso ? "" : "perigo"}" data-acao="situacao" data-id="${esc(n.id)}" data-para="${suspenso ? "ativo" : "suspenso"}">
         ${suspenso ? "Reativar" : "Suspender"}</button>
     </div>
@@ -123,6 +126,15 @@ async function novosLinks(id) {
   await carregarAuditoria();
 }
 
+async function liberarEquipe(id, liberar) {
+  const aviso = liberar
+    ? "Liberar a tela Equipe? A dona passa a convidar e gerenciar pessoas pelo painel."
+    : "Fechar a tela Equipe? Ninguém sai da equipe; só a tela some do painel da dona.";
+  if (!confirm(aviso)) return;
+  await api(`/negocios/${encodeURIComponent(id)}/equipe`, { liberada: liberar });
+  await carregar();
+}
+
 async function mudarSituacao(id, para) {
   const aviso = para === "suspenso" ? "Suspender? Nenhum link do negócio vai abrir até reativar." : "Reativar o negócio?";
   if (!confirm(aviso)) return;
@@ -158,6 +170,7 @@ const ACOES = {
   detalhe: (b) => abrirDetalhe(b.dataset.id),
   links: (b) => novosLinks(b.dataset.id),
   situacao: (b) => mudarSituacao(b.dataset.id, b.dataset.para),
+  equipe: (b) => liberarEquipe(b.dataset.id, b.dataset.liberar === "1"),
   fechar: () => $("#detalhe").close(),
 };
 

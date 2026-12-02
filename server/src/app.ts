@@ -67,7 +67,7 @@ export function criarApp(d: DepsApp): Hono {
   });
 
   montarMcp(app, d.banco, { publicUrl: d.publicUrl, log: d.log });
-  montarPainel(app, d.banco, d.log);
+  montarPainel(app, d.banco, { log: d.log, publicUrl: d.publicUrl });
   montarAdmin(app, d.banco, { publicUrl: d.publicUrl, log: d.log });
   if (d.whatsapp) montarWebhook(app, { banco: d.banco, ...d.whatsapp, aoEnfileirar: d.aoEnfileirar, log: d.log });
   return app;

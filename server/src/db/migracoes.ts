@@ -326,4 +326,12 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Fase 6c: a tela Equipe do painel é liberada negócio a negócio pelo admin,
+    // para nada mudar no meio do piloto de quem não pediu (docs/ARQUITETURA.md, seção 0.1).
+    nome: "009_equipe_liberada",
+    sql: /* sql */ `
+alter table negocio add column equipe_liberada boolean not null default false;
+`,
+  },
 ];
