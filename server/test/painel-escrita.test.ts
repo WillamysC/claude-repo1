@@ -20,6 +20,8 @@ interface RespostaEscrita {
   saldo?: number;
   passouLimite?: boolean;
   clienteNova?: boolean;
+  produtoId?: string;
+  criado?: boolean;
 }
 
 async function preparar() {
@@ -42,6 +44,7 @@ async function preparar() {
     base,
     post: (c: string, b: unknown) => enviar("POST", c, b),
     patch: (c: string, b: unknown) => enviar("PATCH", c, b),
+    apagar: (c: string) => enviar("DELETE", c, {}),
   };
 }
 
@@ -159,5 +162,43 @@ describe("painel: anotar", () => {
     const mcp = await criarAcesso(banco, a.n.id);
     expect((await app.request(`/api/painel/${mcp}/desfazer`, { method: "POST" })).status).toBe(401);
     expect(await contarLinhas(banco, "cliente", "negocio_id = $1", [outro.id])).toBe(0);
+  });
+});
+
+describe("painel: produtos", () => {
+  it("cadastra, aparece no resumo, vende com um toque e atualiza pelo nome", async () => {
+    const { post, base } = await preparar();
+    const r = await post("/produtos", { nome: "Dudu de morango", precoCentavos: 250, custoCentavos: 85 });
+    expect(r.status).toBe(201);
+    expect(r.json).toMatchObject({ mensagem: "✅ Produto cadastrado: Dudu de morango", criado: true });
+    const d = (await (await app.request(base)).json()) as ResumoPainel;
+    expect(d.produtos.find((p) => p.id === r.json.produtoId)).toMatchObject({ nome: "Dudu de morango", preco: 250, custo: 85 });
+    const v = await post("/vendas", { clienteNovo: { nome: "Ana" }, itens: [{ produtoId: r.json.produtoId, quantidade: 4 }] });
+    expect(v.json.mensagem).toContain("4 Dudu de morango, R$ 10,00");
+    const alt = await post("/produtos", { nome: "dudu de MORANGO", precoCentavos: 300, custoCentavos: null });
+    expect(alt.status).toBe(200);
+    expect(alt.json).toMatchObject({ produtoId: r.json.produtoId, criado: false, mensagem: "✅ Produto atualizado: Dudu de morango" });
+    const d2 = (await (await app.request(base)).json()) as ResumoPainel;
+    expect(d2.produtos.find((p) => p.id === r.json.produtoId)).toMatchObject({ preco: 300, custo: null });
+  });
+
+  it("recusas: sem nome, sem preço, preço negativo; nada fica gravado", async () => {
+    const { n, post } = await preparar();
+    expect((await post("/produtos", { nome: " ", precoCentavos: 100 })).status).toBe(400);
+    expect((await post("/produtos", { nome: "Bolo" })).json.erro).toMatch(/precoCentavos/);
+    expect((await post("/produtos", { nome: "Bolo", precoCentavos: -1 })).status).toBe(400);
+    expect(await contarLinhas(banco, "produto", "negocio_id = $1", [n.id])).toBe(1); // só o bolo de pote do preparar()
+  });
+
+  it("remove do catálogo, e não remove produto de outro negócio", async () => {
+    const { bolo, apagar, base } = await preparar();
+    const outro = await criarNegocio(banco, "Outro");
+    const tokOutro = await criarAcesso(banco, outro.id, { escopo: "painel", validadeDias: 30 });
+    expect((await app.request(`/api/painel/${tokOutro}/produtos/${bolo.id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await apagar("/produtos/nao-e-id")).status).toBe(400);
+    expect((await apagar(`/produtos/${bolo.id}`)).status).toBe(200);
+    expect((await apagar(`/produtos/${bolo.id}`)).status).toBe(404);
+    const d = (await (await app.request(base)).json()) as ResumoPainel;
+    expect(d.produtos).toEqual([]);
   });
 });

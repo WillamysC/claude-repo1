@@ -198,16 +198,19 @@ function telaLucro() {
   }
   if (m.contasFixas.length)
     h += `<section class="secao"><h2>Contas fixas</h2><div class="lista">${m.contasFixas.map((f) => `<div class="item"><div class="grow"><p>${esc(f.nome)}</p></div><span class="valor">${brl(f.valor)}</span></div>`).join("")}</div></section>`;
+  h += `<section class="secao"><div class="row between"><h2>Produtos e margem</h2><button class="prim mini" data-act="novo-produto">+ Produto</button></div>`;
   if (d.produtos.length) {
-    h += `<section class="secao"><h2>Margem de cada produto</h2><div class="tabela"><table><thead><tr><th>Produto</th><th>Preço</th><th>Margem</th><th>Empate*</th></tr></thead><tbody>${d.produtos
+    h += `<div class="tabela"><table><thead><tr><th>Produto</th><th>Preço</th><th>Margem</th><th>Empate*</th></tr></thead><tbody>${d.produtos
       .map((p) => {
-        if (p.custo == null) return `<tr><td>${esc(p.nome)}</td><td>${brl(p.preco)}</td><td colspan="2" class="muted">sem custo</td></tr>`;
+        const nome = `<button type="button" class="link" data-act="editar-produto" data-id="${esc(p.id)}">${esc(p.nome)}</button>`;
+        if (p.custo == null) return `<tr><td>${nome}</td><td>${brl(p.preco)}</td><td colspan="2" class="muted">sem custo</td></tr>`;
         const c = contaPE(p.preco, p.custo, m.fixos);
-        return `<tr><td>${esc(p.nome)}</td><td>${brl(p.preco)}<span class="sub">custo ${brl(p.custo)}</span></td><td>${c.margem <= 0 ? '<span class="chip perigo">prejuízo</span>' : `${brl(p.preco - p.custo)}<span class="sub">${pct(c.margem)}</span>`}</td><td>${c.unidades && m.fixos ? c.unidades : "—"}</td></tr>`;
+        return `<tr><td>${nome}</td><td>${brl(p.preco)}<span class="sub">custo ${brl(p.custo)}</span></td><td>${c.margem <= 0 ? '<span class="chip perigo">prejuízo</span>' : `${brl(p.preco - p.custo)}<span class="sub">${pct(c.margem)}</span>`}</td><td>${c.unidades && m.fixos ? c.unidades : "—"}</td></tr>`;
       })
       .join("")}</tbody></table></div>
-      <p class="small muted">* Quantos seria preciso vender no mês, só desse produto, para pagar as contas fixas.</p></section>`;
-  }
+      <p class="small muted">Toque no nome para mudar preço ou custo. * Quantos seria preciso vender no mês, só desse produto, para pagar as contas fixas.</p>`;
+  } else h += `<p class="vazio">Nenhum produto no catálogo. Cadastre aqui para vender com um toque.</p>`;
+  h += `</section>`;
   const ex = d.produtos.find((p) => p.custo != null) || { preco: 800, custo: 299 };
   const v = (c) => (c / 100).toFixed(2).replace(".", ",");
   h += `<section class="card"><h2>E se eu mudar o preço?</h2><p class="small muted">Simulação: não muda nada no caderno.</p>
