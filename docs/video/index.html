@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="pt-BR" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /* Mesma paleta do painel (server/painel-web/painel.css), tema claro. */
+      :root {
+        --ground: #15202a;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Vídeo de demonstração do Caderninho: anotar no chat (conector MCP) e acompanhar no painel. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="51" data-width="1920" data-height="1080">
+      <div
+        id="intro"
+        data-composition-id="intro"
+        data-composition-src="compositions/intro.html"
+        data-start="0"
+        data-duration="4.5"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="chat"
+        data-composition-id="chat"
+        data-composition-src="compositions/chat.html"
+        data-start="4.5"
+        data-duration="22.5"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="painel"
+        data-composition-id="painel"
+        data-composition-src="compositions/painel.html"
+        data-start="27"
+        data-duration="19"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="outro"
+        data-composition-id="outro"
+        data-composition-src="compositions/outro.html"
+        data-start="46"
+        data-duration="5"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <!-- Efeitos sonoros (Pixabay, ver assets/sfx/CREDITS.md): o pico de cada um cai um quadro depois da ação na tela. -->
+      <audio id="sfx-intro-letras" class="clip" src="assets/sfx/whoosh.mp3" data-start="0.168" data-duration="0.575" data-volume="0.45" data-track-index="1"></audio>
+      <audio id="sfx-intro-faixa" class="clip" src="assets/sfx/pop.mp3" data-start="0.823" data-duration="0.72" data-volume="0.55" data-track-index="1"></audio>
+      <audio id="sfx-chat-entra" class="clip" src="assets/sfx/whoosh.mp3" data-start="4.718" data-duration="0.575" data-volume="0.7" data-track-index="1"></audio>
+      <audio id="sfx-digita-a" class="clip" src="assets/sfx/typing.mp3" data-start="5.5" data-duration="1.05" data-media-start="0.42" data-volume="0.9" data-track-index="1"></audio>
+      <audio id="sfx-envia-a" class="clip" src="assets/sfx/click.mp3" data-start="7.038" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-ferramenta-a" class="clip" src="assets/sfx/pop.mp3" data-start="7.973" data-duration="0.72" data-volume="0.45" data-track-index="1"></audio>
+      <audio id="sfx-digita-b" class="clip" src="assets/sfx/typing.mp3" data-start="10.7" data-duration="1.05" data-media-start="0.42" data-volume="0.9" data-track-index="1"></audio>
+      <audio id="sfx-envia-b" class="clip" src="assets/sfx/click.mp3" data-start="12.538" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-ferramenta-b" class="clip" src="assets/sfx/pop.mp3" data-start="13.473" data-duration="0.72" data-volume="0.45" data-track-index="1"></audio>
+      <audio id="sfx-digita-c" class="clip" src="assets/sfx/typing.mp3" data-start="16.3" data-duration="0.7" data-media-start="0.42" data-volume="0.9" data-track-index="1"></audio>
+      <audio id="sfx-envia-c" class="clip" src="assets/sfx/click.mp3" data-start="17.238" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-ferramenta-c" class="clip" src="assets/sfx/pop.mp3" data-start="18.173" data-duration="0.72" data-volume="0.45" data-track-index="1"></audio>
+      <audio id="sfx-digita-d" class="clip" src="assets/sfx/typing.mp3" data-start="20.9" data-duration="0.8" data-media-start="0.42" data-volume="0.9" data-track-index="1"></audio>
+      <audio id="sfx-envia-d" class="clip" src="assets/sfx/click.mp3" data-start="21.938" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-ferramenta-d" class="clip" src="assets/sfx/pop.mp3" data-start="22.873" data-duration="0.72" data-volume="0.45" data-track-index="1"></audio>
+      <audio id="sfx-digita-b2" class="clip" src="assets/sfx/typing.mp3" data-start="11.75" data-duration="0.55" data-media-start="0.42" data-volume="0.9" data-track-index="1"></audio>
+      <audio id="sfx-link" class="clip" src="assets/sfx/click.mp3" data-start="25.188" data-duration="0.366" data-volume="0.7" data-track-index="1"></audio>
+      <audio id="sfx-iris" class="clip" src="assets/sfx/whoosh.mp3" data-start="25.818" data-duration="0.575" data-volume="0.8" data-track-index="1"></audio>
+      <audio id="sfx-destaque-fiado" class="clip" src="assets/sfx/pop.mp3" data-start="29.623" data-duration="0.72" data-volume="0.4" data-track-index="1"></audio>
+      <audio id="sfx-destaque-rua" class="clip" src="assets/sfx/pop.mp3" data-start="33.223" data-duration="0.72" data-volume="0.4" data-track-index="1"></audio>
+      <audio id="sfx-toque-ana" class="clip" src="assets/sfx/click.mp3" data-start="35.588" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-extrato" class="clip" src="assets/sfx/whoosh.mp3" data-start="36.018" data-duration="0.575" data-volume="0.45" data-track-index="1"></audio>
+      <audio id="sfx-destaque-wa" class="clip" src="assets/sfx/pop.mp3" data-start="37.823" data-duration="0.72" data-volume="0.4" data-track-index="1"></audio>
+      <audio id="sfx-cobrar" class="clip" src="assets/sfx/click.mp3" data-start="39.288" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-mensagem" class="clip" src="assets/sfx/whoosh.mp3" data-start="39.718" data-duration="0.575" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-enviar" class="clip" src="assets/sfx/click.mp3" data-start="43.788" data-duration="0.366" data-volume="0.6" data-track-index="1"></audio>
+      <audio id="sfx-enviada" class="clip" src="assets/sfx/pop.mp3" data-start="43.973" data-duration="0.72" data-volume="0.5" data-track-index="2"></audio>
+      <audio id="sfx-final" class="clip" src="assets/sfx/impact-bass-1.mp3" data-start="46.288" data-duration="2.116" data-volume="0.35" data-track-index="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
