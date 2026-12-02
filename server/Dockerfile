@@ -12,6 +12,7 @@ ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY painel-web ./painel-web
+COPY admin-web ./admin-web
 COPY package.json ./
 USER node
 EXPOSE 3000

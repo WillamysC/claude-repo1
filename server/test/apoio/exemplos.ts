@@ -28,6 +28,7 @@ export function exemploNegocio(extra: Partial<Negocio> = {}): Negocio {
     pix_cidade: null,
     fuso: "America/Recife",
     meta_lucro_centavos: null,
+    situacao: "ativo",
     ...extra,
   };
 }

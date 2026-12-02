@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import type { Context } from "hono";
 
 /** Arquivo do painel já lido, pronto para servir. */
 export interface ArquivoEstatico {
@@ -28,4 +29,15 @@ export function carregarPainelWeb(pasta: URL): PaginasPainel {
     nomes.map((f): [string, ArquivoEstatico] => [f, { corpo: readFileSync(new URL(f, pasta), "utf8"), tipo: tipoDoArquivo(f) }]),
   );
   return { html: readFileSync(new URL("index.html", pasta), "utf8"), estaticos };
+}
+
+/**
+ * Responde um arquivo estático (CSS ou JS) pelo nome em :arquivo; 404 para o resto.
+ *
+ *   app.get("/painel-web/:arquivo", (c) => servirEstatico(c, paginas));
+ */
+export function servirEstatico(c: Context, paginas: PaginasPainel): Response {
+  const f = paginas.estaticos.get(c.req.param("arquivo") ?? "");
+  if (!f) return c.text("não encontrado", 404);
+  return c.body(f.corpo, 200, { "Content-Type": f.tipo, "Cache-Control": "public, max-age=300", "X-Content-Type-Options": "nosniff" });
 }

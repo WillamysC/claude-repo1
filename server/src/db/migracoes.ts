@@ -225,4 +225,105 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Fase 6a: pessoas e papéis. O link passa a ser de uma pessoa (usuario), que é dona ou membro de um negócio.
+    // Cada negócio que já existe ganha uma dona, e os links atuais passam a ser dela: nada muda para quem usa.
+    nome: "007_usuarios_e_papeis",
+    sql: /* sql */ `
+create table usuario (
+  id             uuid primary key default gen_random_uuid(),
+  nome           text check (char_length(nome) <= 80),
+  email          text check (char_length(email) <= 254),
+  telefone       text check (telefone ~ '^[0-9]{10,15}$'),
+  eh_admin       boolean not null default false,          -- admin da plataforma (equipe Caderninho)
+  criado_em      timestamptz not null default now(),
+  desativado_em  timestamptz
+);
+create unique index usuario_email_unico on usuario (lower(email)) where email is not null;
+
+create table membro (
+  id             uuid primary key default gen_random_uuid(),
+  negocio_id     uuid not null references negocio(id) on delete cascade,
+  usuario_id     uuid not null references usuario(id) on delete cascade,
+  papel          text not null check (papel in ('dono', 'membro')),
+  convidado_por  uuid references usuario(id) on delete set null,
+  criado_em      timestamptz not null default now(),
+  removido_em    timestamptz
+);
+create unique index membro_ativo_unico on membro (negocio_id, usuario_id) where removido_em is null;
+create index membro_usuario_idx on membro (usuario_id) where removido_em is null;
+
+-- Todo negócio precisa de alguém que gerencie a equipe: a última dona ativa não sai nem vira membro.
+create function membro_mantem_dono() returns trigger language plpgsql as $$
+begin
+  if pg_trigger_depth() > 1 then
+    return coalesce(new, old); -- cascata (exclusão do negócio ou da pessoa)
+  end if;
+  if old.papel <> 'dono' or old.removido_em is not null then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'UPDATE' and new.papel = 'dono' and new.removido_em is null then
+    return new;
+  end if;
+  if not exists (select 1 from membro m where m.negocio_id = old.negocio_id and m.id <> old.id
+                   and m.papel = 'dono' and m.removido_em is null) then
+    raise exception 'o negócio % ficaria sem dono: promova outra pessoa antes', old.negocio_id;
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger membro_mantem_dono before update or delete on membro
+  for each row execute function membro_mantem_dono();
+
+alter table negocio add column situacao text not null default 'ativo' check (situacao in ('ativo', 'suspenso', 'encerrado'));
+alter table acesso add column usuario_id uuid references usuario(id) on delete cascade;
+alter table lancamento add column autor_id uuid references usuario(id);
+
+-- Uma dona para cada negócio que já existe, com os links dele.
+do $$
+declare n record; u uuid;
+begin
+  for n in select id from negocio loop
+    insert into usuario default values returning id into u;
+    insert into membro (negocio_id, usuario_id, papel) values (n.id, u, 'dono');
+    update acesso set usuario_id = u where negocio_id = n.id;
+  end loop;
+end $$;
+alter table acesso alter column usuario_id set not null;
+
+alter table usuario enable row level security;
+alter table membro enable row level security;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on usuario, membro from anon, authenticated;
+  end if;
+end $$;
+`,
+  },
+  {
+    // Fase 6b: console do admin. O link de admin é de uma pessoa (usuario.eh_admin) e não de um negócio.
+    // Toda ação do admin fica registrada em auditoria_admin (quem, o quê, em qual negócio, quando).
+    nome: "008_admin",
+    sql: /* sql */ `
+alter table acesso alter column negocio_id drop not null;
+alter table acesso drop constraint acesso_escopo_check;
+alter table acesso add constraint acesso_escopo_check check (escopo in ('mcp', 'painel', 'admin'));
+alter table acesso add constraint acesso_admin_sem_negocio check ((escopo = 'admin') = (negocio_id is null));
+
+create table auditoria_admin (
+  id          bigint generated always as identity primary key,
+  usuario_id  uuid not null references usuario(id) on delete cascade,
+  acao        text not null,
+  negocio_id  uuid references negocio(id) on delete set null,
+  detalhe     text check (char_length(detalhe) <= 200),  -- nunca segredo (link, token) nem dado de cliente
+  criado_em   timestamptz not null default now()
+);
+create index auditoria_admin_recente_idx on auditoria_admin (criado_em desc);
+alter table auditoria_admin enable row level security;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on auditoria_admin from anon, authenticated;
+  end if;
+end $$;
+`,
+  },
 ];

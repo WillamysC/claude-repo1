@@ -13,6 +13,11 @@ export const CABECALHOS_SEGUROS: Readonly<Record<string, string>> = {
   "X-Content-Type-Options": "nosniff",
 };
 
+/** Política de conteúdo das páginas (painel e console do admin): só scripts do próprio servidor, sem moldura. */
+export const CSP_PAGINA =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+  "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
 /** Rota da API do painel que já recebe o negócio dono do link. */
 export type RotaComNegocio = (c: Context, neg: Negocio) => Promise<Response>;
 export type ComNegocio = (fn: RotaComNegocio) => (c: Context) => Promise<Response>;

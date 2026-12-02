@@ -1,0 +1,244 @@
+:root {
+  --fundo: #f3f5f4;
+  --cartao: #ffffff;
+  --texto: #15202a;
+  --suave: #5b6b75;
+  --linha: #dde3e6;
+  --marca: #1f5fbf;
+  --perigo: #b3261e;
+  --ok: #1b7f4b;
+  --aviso: #9a6200;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0f1519;
+    --cartao: #172027;
+    --texto: #e7edf0;
+    --suave: #9aabb5;
+    --linha: #2a3740;
+    --marca: #6ea2ff;
+    --perigo: #ff8a80;
+    --ok: #6fd39b;
+    --aviso: #f0b84d;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font:
+    15px/1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+.topo,
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+.topo {
+  padding-top: 24px;
+}
+h1 {
+  margin: 0;
+  font-size: 24px;
+}
+h1 span {
+  color: var(--marca);
+}
+h2 {
+  font-size: 17px;
+  margin: 24px 0 12px;
+}
+h2 small {
+  color: var(--suave);
+  font-weight: 400;
+}
+.sub,
+.carregando,
+.vazio {
+  color: var(--suave);
+  margin: 4px 0 0;
+}
+.cartao {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  padding: 4px 16px 16px;
+  margin-top: 20px;
+}
+.form-novo {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  align-items: end;
+}
+label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--suave);
+}
+input {
+  font: inherit;
+  padding: 9px 10px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+}
+button,
+.botao {
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--marca);
+  background: var(--marca);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+button.leve {
+  background: transparent;
+  color: var(--marca);
+}
+button.perigo {
+  background: transparent;
+  color: var(--perigo);
+  border-color: var(--perigo);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.lista {
+  display: grid;
+  gap: 12px;
+}
+.negocio {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.negocio header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.negocio h3 {
+  margin: 0;
+  font-size: 16px;
+  flex: 1 1 auto;
+}
+.selo {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid currentColor;
+}
+.selo.ativo {
+  color: var(--ok);
+}
+.selo.suspenso,
+.selo.encerrado {
+  color: var(--perigo);
+}
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.numeros div {
+  font-size: 12px;
+  color: var(--suave);
+}
+.numeros b {
+  display: block;
+  font-size: 18px;
+  color: var(--texto);
+}
+.numeros .alerta b {
+  color: var(--aviso);
+}
+.acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.links {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+.links code {
+  display: block;
+  word-break: break-all;
+  background: var(--fundo);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+}
+.aviso {
+  color: var(--aviso);
+  font-size: 13px;
+}
+.erro {
+  color: var(--perigo);
+}
+.auditoria {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+}
+.auditoria li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--linha);
+}
+.auditoria time {
+  color: var(--suave);
+  margin-right: 6px;
+}
+dialog {
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--cartao);
+  color: var(--texto);
+  width: min(720px, calc(100vw - 32px));
+  max-height: 85vh;
+  padding: 16px;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.tabela {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+th,
+td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--linha);
+  white-space: nowrap;
+}
+th {
+  color: var(--suave);
+  font-weight: 600;
+}
