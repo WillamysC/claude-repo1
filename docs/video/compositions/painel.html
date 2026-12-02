@@ -1,0 +1,327 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/bricolage-grotesque.woff2") format("woff2");
+      font-weight: 200 800;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #1f5fbf;
+      color: #ffffff;
+      font-family: Inter, sans-serif;
+    }
+    #pn-eyebrow {
+      position: absolute;
+      left: 140px;
+      top: 300px;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffe45c;
+    }
+    #pn-eyebrow span {
+      color: #c8d9f5;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-transform: none;
+    }
+    .pn-legenda {
+      position: absolute;
+      left: 140px;
+      top: 352px;
+      width: 600px;
+    }
+    .pn-legenda h2 {
+      font: 800 76px/1.02 "Bricolage Grotesque", sans-serif;
+      letter-spacing: -0.035em;
+    }
+    .pn-legenda h2 mark {
+      background: none;
+      color: #ffe45c;
+    }
+    .pn-legenda p {
+      margin-top: 26px;
+      font-size: 30px;
+      line-height: 1.35;
+      color: #dbe6f8;
+    }
+    /* Celular com as capturas reais do painel (server/painel-web), dados de demonstração. */
+    #pn-celular {
+      position: absolute;
+      left: 820px;
+      top: 93px;
+      width: 428px;
+      height: 894px;
+      padding: 14px;
+      border-radius: 60px;
+      background: #0d141a;
+      box-shadow: 0 40px 90px rgba(5, 20, 50, 0.45);
+    }
+    #pn-tela {
+      position: relative;
+      width: 400px;
+      height: 866px;
+      border-radius: 46px;
+      overflow: hidden;
+      background: #f3f5f4;
+    }
+    #pn-zoom {
+      position: absolute;
+      inset: 0;
+    }
+    #pn-zoom img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 400px;
+      height: 866px;
+    }
+    .pn-destaque {
+      position: absolute;
+      border: 4px solid #ffe45c;
+      border-radius: 18px;
+      box-shadow: 0 0 0 6px rgba(255, 228, 92, 0.35);
+    }
+    /* Coordenadas = caixas medidas no painel (390 px de largura) × 400/390. */
+    #pn-dest-fiado {
+      left: 10px;
+      top: 93px;
+      width: 380px;
+      height: 92px;
+    }
+    /* No cartão amarelo o contorno amarelo sumiria: aqui ele é escuro. */
+    #pn-dest-fiado,
+    #pn-dest-rua {
+      border-color: #15202a;
+      box-shadow: 0 0 0 6px rgba(21, 32, 42, 0.18);
+    }
+    #pn-dest-rua {
+      left: 10px;
+      top: 105px;
+      width: 380px;
+      height: 96px;
+    }
+    #pn-aperto-ana {
+      position: absolute;
+      left: 16px;
+      top: 300px;
+      width: 368px;
+      height: 74px;
+      background: rgba(21, 32, 42, 0.12);
+      opacity: 0;
+    }
+    #pn-dest-wa {
+      left: 28px;
+      top: 293px;
+      width: 212px;
+      height: 52px;
+      border-radius: 14px;
+    }
+    #pn-aperto {
+      position: absolute;
+      left: 34px;
+      top: 299px;
+      width: 200px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.22);
+    }
+    /* Mensagem que o botão abre no WhatsApp: o texto é o que o servidor gerou de verdade. */
+    #pn-mensagem {
+      position: absolute;
+      left: 1310px;
+      top: 200px;
+      width: 470px;
+      border-radius: 26px;
+      background: #ffffff;
+      color: #15202a;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(5, 20, 50, 0.4);
+    }
+    #pn-mensagem header {
+      padding: 18px 24px;
+      background: #128c4a;
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    #pn-mensagem header small {
+      display: block;
+      font-weight: 400;
+      opacity: 0.85;
+      font-size: 17px;
+    }
+    #pn-mensagem .bolha {
+      margin: 20px;
+      padding: 18px 20px;
+      border-radius: 18px 18px 6px 18px;
+      background: #e2f3ea;
+      font-size: 19px;
+      line-height: 1.42;
+    }
+    #pn-mensagem .bolha p + p {
+      margin-top: 10px;
+    }
+    #pn-mensagem .pix {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 13px;
+      line-height: 1.35;
+      word-break: break-all;
+      color: #3a4752;
+    }
+    #pn-flood {
+      position: absolute;
+      inset: 0;
+      background: #15202a;
+    }
+    /* Estado inicial escondido no CSS; a linha do tempo revela cada parte. */
+    #pn-img-fiado,
+    #pn-img-cliente,
+    .pn-destaque,
+    #pn-aperto,
+    .pn-legenda,
+    #pn-mensagem,
+    #pn-flood,
+    #pn-enviada {
+      opacity: 0;
+    }
+    #pn-total {
+      background: none;
+      color: inherit;
+      box-shadow: inset 0 -0.42em 0 #ffe45c;
+    }
+    #pn-mensagem footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 16px;
+      padding: 0 20px 20px;
+    }
+    #pn-enviar {
+      padding: 12px 26px;
+      border-radius: 999px;
+      background: #128c4a;
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    #pn-enviada {
+      color: #136136;
+      font-size: 19px;
+      font-weight: 600;
+    }
+  </style>
+  <div id="root" data-composition-id="painel" data-width="1920" data-height="1080">
+    <p id="pn-eyebrow">No painel <span>· o link que a IA mandou</span></p>
+
+    <div class="pn-legenda" id="pn-leg-1">
+      <h2>Os <mark>mesmos números</mark> do chat.</h2>
+      <p>R$ 31,00 no fiado, com 3 clientes: igual ao que a IA respondeu.</p>
+    </div>
+    <div class="pn-legenda" id="pn-leg-2">
+      <h2>Quem deve, quanto e <mark>desde quando</mark>.</h2>
+      <p>Toque no nome para ver o extrato da cliente.</p>
+    </div>
+    <div class="pn-legenda" id="pn-leg-3">
+      <h2>Cobrança <mark>pronta</mark>, com Pix.</h2>
+      <p>Um toque abre o WhatsApp com a lista do que está em aberto e o valor.</p>
+    </div>
+    <div class="pn-legenda" id="pn-leg-4">
+      <h2>Você confere e envia pelo <mark>seu WhatsApp</mark>.</h2>
+      <p>O Caderninho não manda nada sozinho.</p>
+    </div>
+
+    <div id="pn-celular">
+      <div id="pn-tela">
+        <div id="pn-zoom">
+          <img id="pn-img-inicio" src="assets/painel/inicio.png" alt="Painel: início" />
+          <img id="pn-img-fiado" src="assets/painel/fiado.png" alt="Painel: fiado" />
+          <img id="pn-img-cliente" src="assets/painel/cliente-ana.png" alt="Painel: extrato da Ana Paula" />
+          <div class="pn-destaque" id="pn-dest-fiado"></div>
+          <div class="pn-destaque" id="pn-dest-rua"></div>
+          <div id="pn-aperto-ana"></div>
+          <div class="pn-destaque" id="pn-dest-wa"></div>
+          <div id="pn-aperto"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="pn-mensagem">
+      <header>Mensagem pronta para Ana Paula<small>(81) 99876-1234</small></header>
+      <div class="bolha">
+        <p>Oi, Ana! Tudo bem? 😊<br />Passando pra lembrar do que ficou anotado aqui no Dudus da Vila:</p>
+        <p>• 01/12: 3 dudu de morango (R$ 7,50)<br /><span id="pn-total">Total em aberto: <b>R$ 7,50</b></span></p>
+        <p>Pix copia e cola (já com o valor):</p>
+        <p class="pix">00020126390014br.gov.bcb.pix0117dudus@exemplo.com52040000530398654047.505802BR5911Maria Silva6006Recife62070503***6304871D</p>
+        <p>Qualquer coisa me chama. Obrigado(a)!</p>
+      </div>
+      <footer><span id="pn-enviada">Enviada pela dona ✓</span><span id="pn-enviar">Enviar</span></footer>
+    </div>
+
+    <div id="pn-flood"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    /** Troca a frase da esquerda: a anterior desfoca e some, a nova entra desfocada e assenta. */
+    function legenda(nova, anterior, t) {
+      if (anterior) tl.to(anterior, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, t - 0.2);
+      tl.fromTo(nova, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, t);
+    }
+
+    /** Aproxima a tela num ponto dela (coordenadas da tela de 400 px) e mantém. */
+    function aproximar(x, y, escala, t) {
+      tl.to("#pn-zoom", { scale: escala, transformOrigin: `${x}px ${y}px`, duration: 0.8, ease: "power2.inOut" }, t);
+    }
+
+    // Abertura: o celular sobe sobre o azul que veio do link.
+    tl.fromTo("#pn-celular", { y: 160, opacity: 0, filter: "blur(10px)" }, { y: 0, opacity: 1, filter: "blur(0px)", duration: 0.9, ease: "expo.out" }, 0.1);
+    tl.fromTo("#pn-eyebrow", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, 0.5);
+
+    // 1. Início: o total no fiado bate com a resposta do chat.
+    legenda("#pn-leg-1", null, 0.8);
+    aproximar(30, 142, 1.4, 2.0);
+    tl.fromTo("#pn-dest-fiado", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 2.7);
+    tl.to("#pn-dest-fiado", { opacity: 0, duration: 0.15 }, 4.2);
+    aproximar(30, 142, 1, 4.25);
+
+    // 2. Fiado: troca de tela no mesmo celular.
+    tl.fromTo("#pn-img-fiado", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.25 }, 5.1);
+    legenda("#pn-leg-2", "#pn-leg-1", 5.1);
+    tl.fromTo("#pn-dest-rua", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 6.3);
+    tl.to("#pn-dest-rua", { opacity: 0, duration: 0.15 }, 7.9);
+    // Toque na linha da Ana antes de abrir o extrato dela.
+    tl.fromTo("#pn-aperto-ana", { opacity: 0 }, { opacity: 1, duration: 0.1, yoyo: true, repeat: 1 }, 8.6);
+
+    // 3. Extrato da Ana: entra da direita, como a navegação do app.
+    tl.fromTo("#pn-img-cliente", { opacity: 1, x: 400 }, { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" }, 9.0);
+    legenda("#pn-leg-3", "#pn-leg-2", 9.1);
+    aproximar(30, 319, 1.45, 10.2);
+    tl.fromTo("#pn-dest-wa", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 10.9);
+    tl.to("#pn-dest-wa", { opacity: 0, duration: 0.15 }, 12.2);
+    tl.fromTo("#pn-aperto", { opacity: 0 }, { opacity: 1, duration: 0.08, yoyo: true, repeat: 1 }, 12.3);
+    aproximar(30, 319, 1, 12.6);
+
+    // 4. A mensagem pronta sai do celular para o lado.
+    tl.fromTo(
+      "#pn-mensagem",
+      { opacity: 0, x: -260, scale: 0.7, filter: "blur(8px)" },
+      { opacity: 1, x: 0, scale: 1, filter: "blur(0px)", duration: 0.7, ease: "expo.out" },
+      12.7,
+    );
+    legenda("#pn-leg-4", "#pn-leg-3", 13.0);
+    // Ela lê o total, o Pix e só então envia: quem manda a mensagem é a dona do negócio.
+    tl.fromTo("#pn-total", { boxShadow: "inset 0 0em 0 #ffe45c" }, { boxShadow: "inset 0 -0.5em 0 #ffe45c", duration: 0.4, ease: "power2.out" }, 14.4);
+    tl.fromTo("#pn-mensagem .pix", { color: "#3a4752" }, { color: "#0d4f9e", duration: 0.4 }, 15.6);
+    tl.fromTo("#pn-enviar", { scale: 1 }, { scale: 0.92, duration: 0.1, yoyo: true, repeat: 1, ease: "power2.out" }, 16.8);
+    tl.fromTo("#pn-enviada", { opacity: 0, x: 12 }, { opacity: 1, x: 0, duration: 0.3, ease: "expo.out" }, 17.05);
+
+    // Saída: o fundo escurece para o encerramento.
+    tl.fromTo("#pn-flood", { opacity: 0 }, { opacity: 1, duration: 0.45, ease: "power2.inOut" }, 18.4);
+    window.__timelines["painel"] = tl;
+  </script>
+</template>

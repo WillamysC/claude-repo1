@@ -1,0 +1,85 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/bricolage-grotesque.woff2") format("woff2");
+      font-weight: 200 800;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #15202a;
+      color: #e7edf0;
+      font-family: Inter, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 34px;
+    }
+    #intro-marca {
+      position: relative;
+      font: 800 168px/1 "Bricolage Grotesque", sans-serif;
+      letter-spacing: -0.04em;
+      color: #ffffff;
+    }
+    #intro-marca .letra {
+      display: inline-block;
+      position: relative;
+    }
+    #intro-faixa {
+      position: absolute;
+      left: -18px;
+      right: -18px;
+      bottom: -22px;
+      height: 22px;
+      background: #ffe45c;
+      border-radius: 10px;
+      transform-origin: left center;
+    }
+    #intro-nome {
+      position: relative;
+    }
+    #intro-linha {
+      font-size: 46px;
+      font-weight: 500;
+      color: #c9d3da;
+      letter-spacing: -0.01em;
+    }
+    #intro-linha b {
+      color: #ffe45c;
+      font-weight: 700;
+    }
+  </style>
+  <div id="root" data-composition-id="intro" data-width="1920" data-height="1080">
+    <div id="intro-marca">
+      <div id="intro-faixa"></div>
+      <span id="intro-nome"
+        ><span class="letra">C</span><span class="letra">a</span><span class="letra">d</span><span class="letra">e</span
+        ><span class="letra">r</span><span class="letra">n</span><span class="letra">i</span><span class="letra">n</span
+        ><span class="letra">h</span><span class="letra">o</span></span
+      >
+    </div>
+    <p id="intro-linha"><span class="palavra">Venda</span> <span class="palavra">anotada</span> <span class="palavra">na</span> <span class="palavra"><b>conversa</b>.</span> <span class="palavra">Tudo</span> <span class="palavra">no</span> <span class="palavra"><b>painel</b>.</span></p>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Nome letra a letra; a faixa amarela (a "marca-texto" do app) passa por baixo depois.
+    tl.fromTo(
+      "#intro-nome .letra",
+      { opacity: 0.25, filter: "blur(6px)", y: 24 },
+      { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.5, ease: "expo.out", stagger: 0.06 },
+      0.2,
+    );
+    tl.fromTo("#intro-faixa", { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "power4.out" }, 0.9);
+    tl.fromTo(
+      "#intro-linha .palavra",
+      { opacity: 0, filter: "blur(6px)" },
+      { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power2.out", stagger: 0.09 },
+      1.4,
+    );
+    // Saída: tudo desfoca e some antes do corte para o chat.
+    tl.to("#intro-marca, #intro-linha", { opacity: 0, filter: "blur(10px)", duration: 0.25, ease: "power3.in" }, 4.1);
+    window.__timelines["intro"] = tl;
+  </script>
+</template>
