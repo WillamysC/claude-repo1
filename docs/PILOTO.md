@@ -64,7 +64,7 @@ Cada cliente que já deve entra como uma venda chamada "Saldo do caderno", **com
 ## 4. Revisão semanal (15 minutos, com ela)
 
 1. **Conferir o painel com a realidade:** pegue 3 a 5 clientes ao acaso e pergunte quanto cada uma deve. Bate com o painel? Se não bater, descubra a venda que faltou ou sobrou. Esse é o número mais importante do piloto.
-2. **Rodar as consultas** da seção 5 no SQL Editor do Neon e anotar os números da semana.
+2. **Ver os números da semana** no console do admin (**Ver semanas** no cartão do negócio), que mostra as consultas 1 e 2 da seção 5. As consultas continuam aqui para quem preferir o SQL Editor do Neon.
 3. **Ver os prints** do que deu errado no chat e anotar cada caso numa lista (frase dela → o que o chat fez → o que deveria ter feito). Essa lista é o que melhora as instruções do conector.
 4. **Uma pergunta aberta:** "o que foi chato essa semana?".
 

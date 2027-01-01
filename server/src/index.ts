@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { criarApp } from "./app.js";
-import { configWhatsApp, lerConfig, type Config, type ConfigWhatsApp } from "./config.js";
+import { configLogin, configWhatsApp, lerConfig, type Config, type ConfigWhatsApp } from "./config.js";
+import { CorreioResend } from "./correio/correio.js";
 import { criarBanco, migrar, type Banco } from "./db/banco.js";
 import { recuperarTravadas, Trabalhador } from "./fila.js";
 import { criarLogJson, type Log } from "./log.js";
@@ -12,6 +13,7 @@ import { ErroWhatsApp, MensageiroCloudApi } from "./whatsapp/mensageiro.js";
 const log = criarLogJson();
 const cfg = lerConfig();
 const wa = configWhatsApp(cfg);
+const login = configLogin(cfg);
 const banco = criarBanco(cfg.DATABASE_URL, { ca: cfg.DATABASE_SSL_CA });
 await migrar(banco, (m) => log(m));
 
@@ -32,13 +34,17 @@ const trabalhador = wa ? await iniciarRobo(banco, cfg, wa, log) : null;
 const app = criarApp({
   banco,
   publicUrl: cfg.PUBLIC_URL,
+  login: login ? { correio: new CorreioResend(login), urlBase: login.urlBase } : undefined,
   whatsapp: wa ? { appSecret: wa.appSecret, verifyToken: wa.verifyToken, phoneNumberId: wa.phoneNumberId } : undefined,
   aoEnfileirar: () => trabalhador?.avisar(),
   log,
 });
 
 const servidor = serve({ fetch: app.fetch, port: cfg.PORT }, (i) =>
-  log(`ouvindo · MCP em /mcp/<token>${wa ? " · webhook do WhatsApp em /webhook" : ""}`, { porta: i.port }),
+  log(
+    `ouvindo · MCP em /mcp/<token>${login ? " · login em /entrar e OAuth em /mcp" : ""}${wa ? " · webhook do WhatsApp em /webhook" : ""}`,
+    { porta: i.port },
+  ),
 );
 
 async function desligar(sinal: string): Promise<void> {

@@ -1,7 +1,11 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import type { Banco } from "./db/banco.js";
 import type { Log } from "./log.js";
+import { montarAdmin } from "./admin/rota.js";
+import type { LoginLigado } from "./login/comum.js";
+import { montarLogin } from "./login/rota.js";
 import { montarMcp } from "./mcp/rota.js";
+import { montarOauth } from "./oauth/rota.js";
 import { montarPainel } from "./painel/rota.js";
 import { montarWebhook } from "./whatsapp/rota.js";
 
@@ -9,6 +13,8 @@ export interface DepsApp {
   banco: Banco;
   /** Endereço público (https://...), usado nos links que o conector entrega. */
   publicUrl?: string;
+  /** Login por e-mail e OAuth; sem isto, só os links secretos funcionam. */
+  login?: LoginLigado;
   /** Robô do WhatsApp; sem isto as rotas /webhook não existem. */
   whatsapp?: { appSecret: string; verifyToken: string; phoneNumberId: string };
   /** Chamado depois de gravar mensagens novas, para o trabalhador acordar na hora. */
@@ -22,7 +28,7 @@ export interface DepsApp {
  *   mascararCaminho("/painel/AbCdEfGhIj/x") // "/painel/AbCd…/x"
  */
 export function mascararCaminho(caminho: string): string {
-  return caminho.replace(/^\/(mcp|painel|api\/painel)\/([^/]{4})[^/]*/, "/$1/$2…");
+  return caminho.replace(/^\/(mcp|painel|admin|api\/painel|api\/admin)\/([^/]{4})[^/]*/, "/$1/$2…");
 }
 
 /**
@@ -45,7 +51,7 @@ function logDeRequisicao(log: Log): MiddlewareHandler {
 }
 
 /**
- * Monta o servidor HTTP: saúde, conector MCP, painel e (se configurado) o webhook do WhatsApp.
+ * Monta o servidor HTTP: saúde, conector MCP, painel, console do admin, login com OAuth (se configurado) e (se configurado) o webhook do WhatsApp.
  *
  *   const app = criarApp({ banco, publicUrl: cfg.PUBLIC_URL, log: criarLogJson() });
  */
@@ -65,8 +71,13 @@ export function criarApp(d: DepsApp): Hono {
     }
   });
 
-  montarMcp(app, d.banco, { publicUrl: d.publicUrl, log: d.log });
-  montarPainel(app, d.banco, d.log);
+  montarMcp(app, d.banco, { publicUrl: d.publicUrl, login: d.login, log: d.log });
+  montarPainel(app, d.banco, { log: d.log, publicUrl: d.publicUrl, login: d.login });
+  montarAdmin(app, d.banco, { publicUrl: d.publicUrl, login: d.login, log: d.log });
+  if (d.login) {
+    montarLogin(app, d.banco, { login: d.login, log: d.log });
+    montarOauth(app, d.banco, d.login.urlBase);
+  }
   if (d.whatsapp) montarWebhook(app, { banco: d.banco, ...d.whatsapp, aoEnfileirar: d.aoEnfileirar, log: d.log });
   return app;
 }

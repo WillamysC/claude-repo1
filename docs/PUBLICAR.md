@@ -59,35 +59,37 @@ A cada mudança enviada para a branch escolhida, o Render publica de novo sozinh
 
 ## 3. Criar o negócio e o link do conector
 
-O plano grátis do Render não tem terminal, então o jeito mais simples é pelo **SQL Editor do Neon** (menu lateral do projeto). Cole, troque o nome do negócio e clique em **Run**:
+Os negócios são criados pelo **console do admin** (`https://SEU-ENDERECO/admin/<código>`), que mostra os links da dona e monta o convite pelo WhatsApp. O console também suspende e reativa negócios e troca os links da dona quando um vaza.
+
+**Primeiro, o seu link de admin.** O plano grátis do Render não tem terminal, então use o **SQL Editor do Neon** (menu lateral do projeto). Cole, troque o e-mail e o nome e clique em **Run**:
 
 ```sql
-with n as (insert into negocio (nome) values ('Dudus da Vila') returning id),
+with u as (insert into usuario (email, nome, eh_admin) values ('voce@exemplo.com', 'Seu nome', true) returning id),
      t as (select replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '') as token),
-     a as (insert into acesso (negocio_id, token_hash, descricao)
-           select n.id, encode(sha256(convert_to(t.token, 'UTF8')), 'hex'), 'criado no SQL Editor' from n, t)
+     a as (insert into acesso (usuario_id, token_hash, descricao, escopo, expira_em)
+           select u.id, encode(sha256(convert_to(t.token, 'UTF8')), 'hex'), 'criado no SQL Editor', 'admin', now() + interval '30 days' from u, t)
 select token from t;
 ```
 
-O resultado é um código de 64 letras e números. O link do conector é:
+O resultado é um código de 64 letras e números. O link do console é:
 
 ```
-https://SEU-ENDERECO/mcp/CODIGO
+https://SEU-ENDERECO/admin/CODIGO
 ```
 
-O banco guarda só uma impressão digital (hash) do código, não o código em si. Por isso ele aparece só agora: guarde o link no seu gerenciador de senhas. O histórico do SQL Editor pode guardar o resultado; se quiser, apague a consulta do histórico depois.
+Ele vale 30 dias. O banco guarda só uma impressão digital (hash) do código, não o código em si. Por isso ele aparece só agora: guarde o link no seu gerenciador de senhas. O histórico do SQL Editor pode guardar o resultado; se quiser, apague a consulta do histórico depois.
 
-**Trocar o link** (vazou, celular perdido): no SQL Editor,
-```sql
-update acesso set revogado_em = now()
- where revogado_em is null and negocio_id = (select id from negocio where nome = 'Dudus da Vila');
-```
-e rode de novo a consulta de criação, trocando a primeira linha por `with n as (select id from negocio where nome = 'Dudus da Vila'),`.
+**Renovar o link de admin** (venceu ou vazou): rode a mesma consulta trocando a primeira linha por
+`with u as (select id from usuario where lower(email) = lower('voce@exemplo.com') and eh_admin),`.
+Para derrubar os links antigos antes, rode `update acesso set revogado_em = now() where escopo = 'admin' and revogado_em is null;`.
+
+**Depois, no console:** preencha o nome do negócio, o nome e o celular da dona e toque em **Criar e gerar links**. Os links aparecem uma vez só; o botão **Enviar convite pelo WhatsApp** abre a conversa com a dona e a mensagem pronta. Para trocar os links da dona, use **Novos links da dona** no cartão do negócio.
 
 *Alternativa, se você tiver Node 22 e o repositório no computador:*
 ```bash
 cd server && npm ci
-DATABASE_URL='postgresql://...sslmode=verify-full' PUBLIC_URL='https://SEU-ENDERECO' npm run criar-acesso -- "Dudus da Vila"
+DATABASE_URL='postgresql://...sslmode=verify-full' PUBLIC_URL='https://SEU-ENDERECO' npm run criar-admin -- --email voce@exemplo.com --nome "Seu nome"
+DATABASE_URL='postgresql://...sslmode=verify-full' PUBLIC_URL='https://SEU-ENDERECO' npm run criar-acesso -- "Dudus da Vila"   # sem o console
 ```
 
 ## 4. Manter o servidor acordado (opcional, recomendado)
@@ -97,7 +99,7 @@ Num serviço gratuito de monitoramento, como o [UptimeRobot](https://uptimerobot
 ## 5. Conectar no Claude
 
 1. No [claude.ai](https://claude.ai), **Configurações → Conectores → Adicionar conector personalizado**.
-2. Nome: `Caderninho`. URL: o link do passo 3. Sem OAuth. Adicionar.
+2. Nome: `Caderninho`. URL: o link do passo 3, sem OAuth. Com o login da seção 6, use `https://SEU-ENDERECO/mcp` e entre com o e-mail quando o Claude abrir a página.
 3. Numa conversa nova, ative o conector no menu de ferramentas (ícone abaixo da caixa de texto).
 4. Teste: *"Configura meu negócio: nome Dudus da Vila, Pix maria@email.com, nome Maria Silva, cidade Recife"*. Depois: *"Cadastra o dudu de morango a 2,50, custa 0,85"* e *"A Ana levou 3 de morango fiado"* (ele vai perguntar se a Ana é cliente nova).
 5. No celular, o mesmo conector aparece no app do Claude. Dá para ditar em vez de digitar.
@@ -105,6 +107,25 @@ Num serviço gratuito de monitoramento, como o [UptimeRobot](https://uptimerobot
 Na primeira vez que o Claude usar uma ferramenta que grava, ele pede permissão. Dá para escolher "permitir sempre" para as do Caderninho.
 
 **ChatGPT:** os conectores MCP personalizados ficam no **modo desenvolvedor** (*Configurações → Apps e conectores → Avançado*), disponível em alguns planos. Crie um conector com o mesmo link, sem autenticação.
+
+## 6. Login por e-mail e OAuth (Resend)
+
+Sem este passo, tudo funciona só com os links secretos.
+
+1. Em [resend.com](https://resend.com), **Domains → Add Domain**: cadastre um domínio seu e crie no DNS os registros que ele mostrar. Espere ficar **Verified**. Sem domínio verificado, o Resend só envia para o e-mail da sua própria conta.
+2. **API Keys → Create API Key**, com permissão só de envio (*Sending access*).
+3. No Render, em **Environment**, crie as duas variáveis e salve (`PUBLIC_URL` já precisa existir):
+
+   | Variável | Valor |
+   |---|---|
+   | `RESEND_API_KEY` | a chave do passo 2 (segredo: só no Render) |
+   | `EMAIL_REMETENTE` | `Caderninho <entrar@SEUDOMINIO>` |
+
+   Com só uma delas preenchida o servidor não sobe, e o log diz qual falta.
+4. Teste: abra um painel pelo link atual, toque em **Meu acesso**, cadastre o seu e-mail e confirme o código.
+5. No Claude ou no ChatGPT, adicione um conector com `https://SEU-ENDERECO/mcp` (sem código no final) e entre com o mesmo e-mail. Depois, remova o conector antigo.
+
+Quem já usa: cada pessoa cadastra o próprio e-mail em **Meu acesso**. Quem entra agora: preencha o e-mail ao criar o negócio (admin) ou ao adicionar a pessoa (Equipe), e o convite já sai sem link secreto.
 
 ## Se algo der errado
 
@@ -116,6 +137,7 @@ Na primeira vez que o Claude usar uma ferramenta que grava, ele pede permissão.
 | `/saude` responde `{"ok":false}` | O servidor subiu mas não alcança o banco; veja o log |
 | SQL Editor: `relation "negocio" does not exist` | O servidor ainda não subiu nenhuma vez com sucesso (é ele que cria as tabelas). Confira o passo 2.6 |
 | O Claude diz que não conseguiu conectar ou demorou demais | O servidor estava dormindo. Abra `https://SEU-ENDERECO/ping` no navegador, espere responder e tente de novo. Configure o passo 4 |
+| O código não chega | Procure no spam. Depois, veja no log "o código por e-mail não saiu" (403: domínio não verificado no Resend). Sem essa linha, o e-mail digitado provavelmente não está cadastrado: a tela não avisa, de propósito |
 | O Claude diz que o link é inválido | Confira o link inteiro, com `/mcp/` e o código de 64 caracteres |
 
 ## Outras opções de hospedagem do servidor

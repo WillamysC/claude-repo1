@@ -1,0 +1,63 @@
+/* Login e permissão. As cores e os componentes vêm de /painel-web/painel.css. */
+.wrap.entrar {
+  max-width: 440px;
+  padding-block: calc(40px + env(safe-area-inset-top, 0px)) 40px;
+}
+.entrar form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.entrar label.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+.entrar input:not([type="radio"]) {
+  font: inherit;
+  font-size: 1rem; /* menor que isto, o iPhone dá zoom ao focar */
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  width: 100%;
+}
+.entrar input.codigo {
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.entrar button[type="submit"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+  padding: 13px;
+  font-size: 1rem;
+}
+.entrar button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.entrar .erro {
+  color: var(--perigo);
+  background: var(--perigo-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.entrar .erro:empty {
+  display: none;
+}
+.entrar label.item {
+  cursor: pointer;
+}
+/* O painel.css estica todo input até 100%; num radio isso esconde o nome do negócio ao lado. */
+.entrar input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+}

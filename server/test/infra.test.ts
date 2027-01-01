@@ -29,6 +29,8 @@ describe("log JSON", () => {
     expect(mascararCaminho("/mcp/AbCdEfGhIjKl")).toBe("/mcp/AbCd…");
     expect(mascararCaminho("/painel/AbCdEfGhIjKl")).toBe("/painel/AbCd…");
     expect(mascararCaminho("/api/painel/AbCdEfGhIjKl/clientes/1")).toBe("/api/painel/AbCd…/clientes/1");
+    expect(mascararCaminho("/admin/AbCdEfGhIjKl")).toBe("/admin/AbCd…");
+    expect(mascararCaminho("/api/admin/AbCdEfGhIjKl/negocios")).toBe("/api/admin/AbCd…/negocios");
     expect(mascararCaminho("/saude")).toBe("/saude");
   });
 });
@@ -123,7 +125,7 @@ describe("estáticos do painel", () => {
   it("carrega só css/js com nome simples, além do index.html", () => {
     const p = carregarPainelWeb(new URL("../painel-web/", import.meta.url));
     expect(p.html).toContain("<title>Caderninho</title>");
-    expect([...p.estaticos.keys()].sort()).toEqual(["acoes.js", "app.js", "painel.css", "telas.js", "util.js"]);
+    expect([...p.estaticos.keys()].sort()).toEqual(["acesso.js", "acoes.js", "app.js", "equipe.js", "painel.css", "telas.js", "util.js"]);
     expect(p.estaticos.get("painel.css")!.tipo).toMatch(/text\/css/);
   });
 });

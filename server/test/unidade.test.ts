@@ -104,6 +104,7 @@ describe("FIFO do fiado", () => {
     forma: null,
     ocorreu_em: data,
     estorna_id: null,
+    autor_id: null,
     criado_em: new Date(data),
   });
   it("abate o pagamento das compras mais antigas primeiro", () => {

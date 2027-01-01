@@ -8,6 +8,12 @@ const EsquemaEnv = z.object({
   /** Endereço público do servidor (https://...), usado para mostrar os links de conexão. */
   PUBLIC_URL: z.string().url().optional(),
   /*
+   * Login por e-mail e OAuth (opcional). Só liga com as duas variáveis preenchidas; exige também PUBLIC_URL.
+   * Chave da API do Resend · remetente, num domínio verificado lá (ex.: "Caderninho <entrar@exemplo.com.br>").
+   */
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_REMETENTE: z.string().optional(),
+  /*
    * Robô do WhatsApp (opcional, desligado no piloto atual). Só liga se os quatro estiverem preenchidos.
    * Token de acesso da Cloud API · ID do número (Phone number ID) · chave secreta do app · texto de verificação do webhook.
    */
@@ -39,6 +45,26 @@ export interface ConfigWhatsApp {
   phoneNumberId: string;
   appSecret: string;
   verifyToken: string;
+}
+
+export interface ConfigLogin {
+  chaveApi: string;
+  remetente: string;
+  urlBase: string;
+}
+
+/**
+ * Devolve a configuração do login por e-mail, ou null se ele estiver desligado (só links secretos).
+ *
+ *   const login = configLogin(lerConfig());
+ */
+export function configLogin(c: Config): ConfigLogin | null {
+  if (!c.RESEND_API_KEY && !c.EMAIL_REMETENTE) return null;
+  // PUBLIC_URL é obrigatória aqui: montar o endereço do OAuth pelo cabeçalho Host deixaria quem chama escolhê-lo.
+  const faltando = (["RESEND_API_KEY", "EMAIL_REMETENTE", "PUBLIC_URL"] as const).filter((nome) => !c[nome]);
+  if (faltando.length)
+    throw new Error(`Login por e-mail: faltam ${faltando.join(", ")}. Preencha, ou deixe RESEND_API_KEY e EMAIL_REMETENTE vazias`);
+  return { chaveApi: c.RESEND_API_KEY!, remetente: c.EMAIL_REMETENTE!, urlBase: new URL(c.PUBLIC_URL!).origin };
 }
 
 const VARIAVEIS_WHATSAPP = ["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"] as const;

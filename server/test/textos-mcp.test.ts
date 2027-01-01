@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { linhaCatalogo, textoCustoEMargem } from "../src/mcp/ferramentas/catalogo.js";
 import { centavosOpcionais, descCliente, explicarCliente } from "../src/mcp/ferramentas/comum.js";
 import { listaFixos, textoSimulacao } from "../src/mcp/ferramentas/lucro.js";
-import { textoNegocio, vencimentoDoPainel } from "../src/mcp/ferramentas/negocio.js";
+import { textoLinkPainel, textoNegocio, vencimentoDoPainel } from "../src/mcp/ferramentas/negocio.js";
 import {
   detalhesCliente,
   linhaDevedor,
@@ -40,6 +40,11 @@ describe("textos do negócio", () => {
   });
   it("vencimento do link em 30 dias, no fuso do negócio", () => {
     expect(vencimentoDoPainel("America/Recife", new Date("2026-11-21T12:00:00Z"))).toBe("21/12");
+  });
+  it("link do painel por extenso, com validade e aviso de não encaminhar", () => {
+    const link = textoLinkPainel(exemploNegocio(), "https://x.app/painel/abc");
+    expect(link).toMatch(/^Painel do Dudus da Vila \(vale até \d\d\/\d\d\):\nhttps:\/\/x\.app\/painel\/abc\n/);
+    expect(link).toContain("não encaminhe");
   });
 });
 

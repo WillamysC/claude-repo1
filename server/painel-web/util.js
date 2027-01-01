@@ -3,6 +3,8 @@
 // Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, app.js.
 // Os dados vêm de /api/painel/<token>; o que grava está em acoes.js.
 const TOKEN = location.pathname.split("/").filter(Boolean)[1] || "";
+// Com login, o endereço traz o id do negócio (uuid) e quem vale é o cookie; com link secreto, traz o código.
+const POR_LOGIN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(TOKEN);
 const API = `/api/painel/${encodeURIComponent(TOKEN)}`;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -57,6 +59,7 @@ async function api(caminho = "") {
   try {
     const r = await fetch(API + caminho, { cache: "no-store" });
     const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && POR_LOGIN) location.replace(`/entrar?negocio=${TOKEN}`);
     if (!r.ok) throw Object.assign(new Error(j.erro || "Não consegui carregar."), { status: r.status });
     return j;
   } finally {

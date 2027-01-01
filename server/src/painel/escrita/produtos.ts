@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { Banco } from "../../db/banco.js";
 import { editarProduto, removerProduto, salvarProduto, type DadosProduto } from "../../dominio/catalogo.js";
-import type { ComNegocio, RotaComNegocio } from "../comum.js";
+import { exigir, type ComNegocio, type RotaComNegocio } from "../comum.js";
 import { Centavos, lerCorpoJson, Nome, Uuid } from "./validacao.js";
 
 const NovoProduto = z.object({
@@ -24,13 +24,14 @@ export function dadosDoProduto(p: NovoProduto): DadosProduto {
 /**
  * POST produtos (cadastrar ou atualizar pelo nome), PATCH produtos/<id> (editar, inclusive o nome) e DELETE produtos/<id>.
  * Antes só dava para cadastrar produto pelo chat; o painel vendia só o que já estava no catálogo.
+ * Preço e custo são da dona (fase 6c): quem é da equipe recebe 403, como no conector (salvar_produto oculto).
  *
  *   montarProdutos(app, banco, comNegocio);
  */
 export function montarProdutos(app: Hono, banco: Banco, comNegocio: ComNegocio): void {
-  app.post("/api/painel/:token/produtos", comNegocio(rotaSalvarProduto(banco)));
-  app.patch("/api/painel/:token/produtos/:id", comNegocio(rotaEditarProduto(banco)));
-  app.delete("/api/painel/:token/produtos/:id", comNegocio(rotaRemoverProduto(banco)));
+  app.post("/api/painel/:token/produtos", comNegocio(exigir("editar_catalogo", rotaSalvarProduto(banco))));
+  app.patch("/api/painel/:token/produtos/:id", comNegocio(exigir("editar_catalogo", rotaEditarProduto(banco))));
+  app.delete("/api/painel/:token/produtos/:id", comNegocio(exigir("editar_catalogo", rotaRemoverProduto(banco))));
 }
 
 function rotaSalvarProduto(banco: Banco): RotaComNegocio {

@@ -13,7 +13,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 | Acesso por link secreto, um por negócio            | ✅ Pronto (`npm run criar-acesso`)                                                                                                                                                                                                                                                                |
 | Robô no WhatsApp (Cloud API da Meta)               | ⏸️ Código mantido, **desligado**. Liga sozinho se as variáveis `WHATSAPP_*` forem preenchidas                                                                                                                                                                                                     |
 | **Painel web**                                     | ✅ Pronto: início, fiado, clientes com extrato, lucro e simulação; **anota** vendas (catálogo ou avulso, fiado, pago ou parte), pagamentos, desfazer e clientes (com endereço e observação). Vender fica no centro da barra, como no app. Link pedido no chat ("me manda o painel"), vale 30 dias |
-| Login com OAuth (no lugar do link secreto)         | ⏳ Depois do piloto                                                                                                                                                                                                                                                                               |
+| Login por e-mail e OAuth no conector               | ✅ Pronto. Liga com `RESEND_API_KEY` e `EMAIL_REMETENTE`; os links secretos continuam valendo                                                                                                                                                                                                     |
 
 ## Ferramentas do conector
 
@@ -54,18 +54,25 @@ cp .env.example .env              # ajuste DATABASE_URL e PUBLIC_URL
 npm test                          # todos os testes (precisa de um Postgres; ver TEST_DATABASE_URL)
 npm run check                     # tipos + lint + formatação + testes: rode antes de cada commit
 npm run dev                       # http://localhost:3000
-npm run criar-acesso -- "Dudus da Vila"   # cria o negócio e mostra o link do conector
+npm run criar-admin -- --email voce@exemplo.com --nome "Seu nome"   # link do console do admin (/admin/...)
+npm run criar-acesso -- "Dudus da Vila"   # cria o negócio e mostra o link do conector (sem passar pelo console)
 ```
 
-O link aparece **uma vez só**. Trate como senha: quem tem o link mexe no caderno. Para trocar (link vazou, celular perdido): `npm run criar-acesso -- --negocio <id> --revogar-antigos`.
+O link aparece **uma vez só**. Trate como senha: quem tem o link mexe no caderno. Para trocar (link vazou, celular perdido): **Novos links da dona** no console do admin, ou `npm run criar-acesso -- --negocio <id> --revogar-antigos`.
+
+O **console do admin** (`/admin/<código>`, fase 6b) lista os negócios com as contagens de uso (sem fiado, clientes nem valores), cria negócio com a dona e o convite pelo WhatsApp, suspende e reativa, troca os links da dona, libera a tela Equipe do painel e registra cada ação em `auditoria_admin`.
+
+Com a **tela Equipe** liberada (fase 6c), a dona adiciona pessoas pelo painel, cada uma com os próprios links. Quem é da equipe anota e cobra, mas não vê lucro, custos nem configurações, e só desfaz o que ela mesma anotou.
+
+Com o **login** ligado (fase 6d), a pessoa entra em `/entrar` com um código de 6 números enviado por e-mail (Resend), e o conector é `https://.../mcp`, sem segredo, com OAuth. Quem já usa link cadastra o e-mail em **Meu acesso**, no painel; lá também se veem e desligam os aplicativos conectados.
 
 ## Publicar
 
 Passo a passo para **Neon (banco) + Render (servidor)**, os dois no plano grátis, em [`../docs/PUBLICAR.md`](../docs/PUBLICAR.md). Em resumo:
 
 - Banco: Neon, conexão direta com `sslmode=verify-full`. As tabelas são criadas na primeira subida.
-- Servidor: Render, Web Service com runtime Docker, Root Directory `server`, plano Free, verificação de saúde em **`/ping`** (não toca no banco, para o Neon poder dormir). Variáveis: `DATABASE_URL` e `PUBLIC_URL`.
-- Link do conector: uma consulta no SQL Editor do Neon (está no guia), ou `npm run criar-acesso` do seu computador.
+- Servidor: Render, Web Service com runtime Docker, Root Directory `server`, plano Free, verificação de saúde em **`/ping`** (não toca no banco, para o Neon poder dormir). Variáveis: `DATABASE_URL` e `PUBLIC_URL`; para o login, `RESEND_API_KEY` e `EMAIL_REMETENTE`.
+- Link do console do admin: uma consulta no SQL Editor do Neon (está no guia), ou `npm run criar-admin` do seu computador. Os negócios e os links das donas saem do console.
 - Supabase também funciona: use a conexão "Session pooler" e o certificado do projeto em `DATABASE_SSL_CA`.
 
 Para testar do seu computador antes de publicar, um túnel HTTPS serve: `cloudflared tunnel --url http://localhost:3000` (use o endereço que ele mostrar como `PUBLIC_URL`).
@@ -86,16 +93,20 @@ O código da primeira versão continua em `src/whatsapp/`, `src/fila.ts` e `src/
 
 ## Como está organizado
 
-| Pasta                                              | O quê                                                                                                                                                                                                                                                                                                   |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/mcp/`                                         | Rota `/mcp/<token>` (Streamable HTTP, sem sessão), `servidor.ts` e `ferramentas/`, um arquivo por assunto (vendas, clientes, catálogo, lucro, negócio)                                                                                                                                                  |
-| `src/painel/`, `painel-web/`                       | Painel: `rota.ts` (rotas), `resumo.ts` (JSON das telas de leitura), `estaticos.ts`, `escrita.ts` + `escrita/` (vendas e pagamentos, clientes, validações), `comum.ts`; a página em HTML, CSS e quatro scripts, sem build                                                                                |
-| `src/acesso.ts`, `src/criar-acesso.ts`             | Links de acesso (só o hash fica no banco)                                                                                                                                                                                                                                                               |
-| `src/log.ts`                                       | Log estruturado (JSON por linha); scripts de linha de comando escrevem texto simples                                                                                                                                                                                                                    |
-| `src/dominio/`                                     | Regras do negócio, sem HTTP: `livro.ts` (lançamentos e fiado), `clientes.ts`, `negocio.ts`, `catalogo.ts`, `custos-fixos.ts`, `lucro.ts`, `pix.ts`, `textos.ts`, `datas.ts`, `resolucao.ts`; `relatorios.ts` (leitura) e `operacoes.ts` (regras de escrita), compartilhados pelo conector e pelo painel |
-| `src/db/`                                          | Interface do banco (o resto do código não importa `pg`), transação e migrações                                                                                                                                                                                                                          |
-| `src/whatsapp/`, `src/fila.ts`, `src/processar.ts` | Robô do WhatsApp (desligado)                                                                                                                                                                                                                                                                            |
-| `test/`, `test/apoio/`                             | Testes: unidade, banco, WhatsApp e MCP (com o cliente oficial do SDK); `apoio/` tem o banco de teste, os falsos nomeados (WhatsApp, log, Graph API) e objetos de exemplo                                                                                                                                |
+| Pasta                                                | O quê                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/mcp/`                                           | Rota `/mcp/<token>` (Streamable HTTP, sem sessão), `servidor.ts` e `ferramentas/`, um arquivo por assunto (vendas, clientes, catálogo, lucro, negócio)                                                                                                                                                  |
+| `src/painel/`, `painel-web/`                         | Painel: `rota.ts` (rotas), `resumo.ts` (JSON das telas de leitura), `estaticos.ts`, `escrita.ts` + `escrita/` (vendas e pagamentos, clientes, validações), `comum.ts`; a página em HTML, CSS e quatro scripts, sem build                                                                                |
+| `src/acesso.ts`, `src/criar-acesso.ts`               | Links de acesso (só o hash fica no banco)                                                                                                                                                                                                                                                               |
+| `src/admin/`, `admin-web/`, `src/criar-admin.ts`     | Console do admin da plataforma: negócios, convites, suspensão, auditoria                                                                                                                                                                                                                                |
+| `src/dominio/equipe.ts`, `src/dominio/permissoes.ts` | Equipe do negócio (dona e membros) e o que cada papel pode fazer                                                                                                                                                                                                                                        |
+| `src/login/`, `entrar-web/`, `src/correio/`          | Login por código no e-mail: código, sessão (cookie), página de entrada e permissão; envio pelo Resend                                                                                                                                                                                                   |
+| `src/oauth/`                                         | OAuth do conector: registro de aplicativos, autorização, tokens                                                                                                                                                                                                                                         |
+| `src/log.ts`                                         | Log estruturado (JSON por linha); scripts de linha de comando escrevem texto simples                                                                                                                                                                                                                    |
+| `src/dominio/`                                       | Regras do negócio, sem HTTP: `livro.ts` (lançamentos e fiado), `clientes.ts`, `negocio.ts`, `catalogo.ts`, `custos-fixos.ts`, `lucro.ts`, `pix.ts`, `textos.ts`, `datas.ts`, `resolucao.ts`; `relatorios.ts` (leitura) e `operacoes.ts` (regras de escrita), compartilhados pelo conector e pelo painel |
+| `src/db/`                                            | Interface do banco (o resto do código não importa `pg`), transação e migrações                                                                                                                                                                                                                          |
+| `src/whatsapp/`, `src/fila.ts`, `src/processar.ts`   | Robô do WhatsApp (desligado)                                                                                                                                                                                                                                                                            |
+| `test/`, `test/apoio/`                               | Testes: unidade, banco, WhatsApp e MCP (com o cliente oficial do SDK); `apoio/` tem o banco de teste, os falsos nomeados (WhatsApp, log, Graph API) e objetos de exemplo                                                                                                                                |
 
 Regras de código (tamanho de função, nomes, tipos, testes, logs): [`CLAUDE.md`](../CLAUDE.md) na raiz.
 

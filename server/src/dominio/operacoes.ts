@@ -62,6 +62,8 @@ export interface PedidoVenda {
   /** A pessoa confirmou que é mesmo uma segunda venda igual. */
   confirmarRepeticao?: boolean;
   origem: Origem;
+  /** Quem anotou (fase 6c). */
+  autorId?: string;
 }
 
 export interface VendaAnotada {
@@ -90,6 +92,7 @@ export async function anotarVenda(c: Conexao, negocioId: string, p: PedidoVenda)
     forma: p.forma,
     ocorreuEm: p.data,
     origem: p.origem,
+    autorId: p.autorId,
   });
   const limite = p.cliente.limite_centavos;
   return { ok: true, lancamento: r.lancamento, saldo: r.saldo, passouLimite: Boolean(limite && r.saldo > limite) };
@@ -132,6 +135,7 @@ export interface PedidoPagamento {
   forma?: Forma;
   data: string;
   origem: Origem;
+  autorId?: string;
 }
 
 /**
@@ -156,22 +160,31 @@ export async function anotarPagamento(
     forma: p.forma,
     ocorreuEm: p.data,
     origem: p.origem,
+    autorId: p.autorId,
   });
   return { ok: true, valor, saldo: r.saldo };
+}
+
+/** Quem pede para desfazer: a dona desfaz o último de qualquer pessoa; o membro, só o que ele anotou. */
+export interface QuemDesfaz {
+  autorId: string;
+  podeDesfazerDosOutros: boolean;
 }
 
 /**
  * Desfaz o último lançamento das últimas 24 horas (vira estorno; nada é apagado).
  *
- *   const r = await desfazerUltimo(t, neg.id, "painel");
+ *   const r = await desfazerUltimo(t, neg.id, "painel", { autorId: sessao.usuarioId, podeDesfazerDosOutros: true });
  */
 export async function desfazerUltimo(
   c: Conexao,
   negocioId: string,
   origem: Origem,
+  quem?: QuemDesfaz,
 ): Promise<Resultado<{ estornado: Lancamento; saldo: Centavos; cliente: Cliente }>> {
-  const r = await estornarUltimo(c, negocioId, { origem });
-  if (!r) return recusa("nada_a_fazer", "Não há registro das últimas 24 horas para desfazer.");
+  const soDoAutor = quem !== undefined && !quem.podeDesfazerDosOutros;
+  const r = await estornarUltimo(c, negocioId, { origem, autorId: quem?.autorId, soDoAutor });
+  if (!r) return recusa("nada_a_fazer", `Não há registro${soDoAutor ? " seu" : ""} das últimas 24 horas para desfazer.`);
   const cliente = (await clientePorId(c, negocioId, r.estornado.cliente_id, true))!;
   return { ok: true, estornado: r.estornado, saldo: r.saldo, cliente };
 }

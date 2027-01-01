@@ -15,6 +15,13 @@ export const Telefone = z.string().trim().max(30);
 export const Endereco = z.string().trim().max(120);
 export const Observacao = z.string().trim().max(300);
 
+export const Email = z.string().trim().max(254).email("e-mail inválido (esperado: nome@exemplo.com)");
+/** Código do login como a pessoa digita ou cola ("123 456"). */
+export const CodigoDigitado = z
+  .string()
+  .transform((s) => s.replace(/\D/g, ""))
+  .pipe(z.string().length(6, "o código tem 6 números"));
+
 export type Lido<T> = { ok: true; valor: T } | { ok: false; erro: string };
 
 /**
