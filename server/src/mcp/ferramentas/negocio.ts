@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { criarAcesso } from "../../acesso.js";
 import { brl } from "../../dominio/dinheiro.js";
+import { emailDaPessoa } from "../../dominio/identidade.js";
 import { ajustarNegocio, faltasDoPix, type Negocio } from "../../dominio/negocio.js";
 import { centavosOpcionais, type Contexto, Reais, type Resposta, responderTexto } from "./comum.js";
 
@@ -69,28 +70,46 @@ function registrarConfigurarNegocio({ s, banco, neg }: Contexto): void {
   );
 }
 
-function registrarLinkPainel({ s, banco, neg, usuarioId, urlBase }: Contexto): void {
-  s.registerTool(
+function registrarLinkPainel(ctx: Contexto): void {
+  ctx.s.registerTool(
     "link_painel",
     {
       title: "Link do painel",
       description:
         "Gera o link do painel visual do Caderninho (quem deve, extrato de cada cliente, lucro do mês), para abrir no navegador do celular. " +
-        'Pelo painel também dá para anotar vendas e pagamentos e cadastrar clientes. Vale 30 dias. Use SEMPRE que a pessoa pedir "o painel", "ver tudo", "a tela" ou "o link", ' +
+        'Pelo painel também dá para anotar vendas e pagamentos e cadastrar clientes. Use SEMPRE que a pessoa pedir "o painel", "ver tudo", "a tela" ou "o link", ' +
         "e mostre o endereço https devolvido, por extenso. Esta é a única forma de obter o link: não monte um painel nem crie um link por conta própria.",
       inputSchema: {},
       annotations: { destructiveHint: false, openWorldHint: false },
     },
-    async (): Promise<Resposta> => {
-      if (!urlBase) return responderTexto("O endereço público do servidor não está configurado (PUBLIC_URL).");
-      const token = await criarAcesso(banco, neg.id, {
-        escopo: "painel",
-        validadeDias: VALIDADE_PAINEL_DIAS,
-        descricao: "pedido no chat",
-        usuarioId,
-      });
-      return responderTexto(textoLinkPainel(neg, `${urlBase}/painel/${token}`));
-    },
+    () => responderLinkPainel(ctx),
+  );
+}
+
+/** Quem tem e-mail recebe o endereço do login; quem só tem link, um link secreto novo. */
+async function responderLinkPainel({ banco, neg, usuarioId, urlBase, loginLigado }: Contexto): Promise<Resposta> {
+  if (!urlBase) return responderTexto("O endereço público do servidor não está configurado (PUBLIC_URL).");
+  const email = loginLigado ? await emailDaPessoa(banco, usuarioId) : null;
+  if (email) return responderTexto(textoPainelComLogin(neg, `${urlBase}/painel/${neg.id}`, email));
+  const token = await criarAcesso(banco, neg.id, {
+    escopo: "painel",
+    validadeDias: VALIDADE_PAINEL_DIAS,
+    descricao: "pedido no chat",
+    usuarioId,
+  });
+  return responderTexto(textoLinkPainel(neg, `${urlBase}/painel/${token}`));
+}
+
+/**
+ * Resposta do link_painel para quem entra com o e-mail: o endereço não tem segredo e não vence.
+ *
+ *   textoPainelComLogin(neg, "https://caderninho.app/painel/<id>", "lucia@exemplo.com")
+ */
+export function textoPainelComLogin(neg: Negocio, endereco: string, email: string): string {
+  return (
+    `Painel do ${neg.nome ?? "Caderninho"}:\n${endereco}\n\n` +
+    `Se pedir para entrar, use o e-mail ${email}: chega um código de 6 números. ` +
+    "Salve na tela inicial (menu do navegador → Adicionar à tela inicial). O endereço não vence."
   );
 }
 

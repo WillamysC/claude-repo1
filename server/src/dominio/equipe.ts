@@ -20,11 +20,11 @@ export interface MembroDaEquipe {
   usuario: Usuario;
   papel: Papel;
   desde: Date;
-  /** Último uso de qualquer link da pessoa neste negócio (marcado de 5 em 5 minutos). */
+  /** Último uso da pessoa neste negócio, por link, conector ou login (marcado de 5 em 5 minutos). */
   ultimoUso: Date | null;
 }
 
-/** Dados de quem entra na equipe; tudo opcional até haver login (fase 6d). */
+/** Dados de quem entra na equipe; tudo opcional. Com e-mail, ela entra por login (fase 6d); sem, pelos links. */
 export interface NovaPessoa {
   nome?: string;
   email?: string;
@@ -45,6 +45,20 @@ export async function criarUsuario(c: Conexao, p: NovaPessoa = {}): Promise<Usua
     p.telefone ?? null,
   ]);
   return r.rows[0]!;
+}
+
+/**
+ * A pessoa com esse e-mail, ou uma nova. O e-mail identifica a pessoa entre negócios: quem trabalha em dois
+ * faz um login só. Os dados de quem já existe não mudam (quem convida não mexe no cadastro alheio).
+ *
+ *   const bia = await acharOuCriarUsuario(t, { nome: "Bia", email: "bia@exemplo.com" });
+ */
+export async function acharOuCriarUsuario(c: Conexao, p: NovaPessoa = {}): Promise<Usuario> {
+  const email = p.email?.trim();
+  const existente = email
+    ? await c.query<Usuario>(`select ${COLUNAS_USUARIO} from usuario u where lower(u.email) = lower($1)`, [email])
+    : null;
+  return existente?.rows[0] ?? criarUsuario(c, p);
 }
 
 /**
@@ -73,7 +87,7 @@ export async function adicionarMembro(
  *   const dona = await criarDono(banco, neg.id);
  */
 export async function criarDono(c: Conexao, negocioId: string, p: NovaPessoa = {}): Promise<Usuario> {
-  const u = await criarUsuario(c, p);
+  const u = await acharOuCriarUsuario(c, p);
   await adicionarMembro(c, negocioId, u.id, "dono");
   return u;
 }
@@ -101,7 +115,8 @@ export async function donoPrincipal(c: Conexao, negocioId: string): Promise<Usua
 export async function listarEquipe(c: Conexao, negocioId: string): Promise<MembroDaEquipe[]> {
   const r = await c.query<Usuario & { papel: Papel; desde: Date; ultimo_uso: Date | null }>(
     `select ${COLUNAS_USUARIO}, m.papel, m.criado_em as desde,
-            (select max(a.ultimo_uso_em) from acesso a where a.negocio_id = m.negocio_id and a.usuario_id = u.id) as ultimo_uso
+            greatest(m.ultimo_uso_em,
+                     (select max(a.ultimo_uso_em) from acesso a where a.negocio_id = m.negocio_id and a.usuario_id = u.id)) as ultimo_uso
        from membro m join usuario u on u.id = m.usuario_id
       where m.negocio_id = $1 and m.removido_em is null
       order by m.papel = 'dono' desc, m.criado_em`,
@@ -140,12 +155,12 @@ export async function removerMembro(c: Conexao, negocioId: string, usuarioId: st
 }
 
 /**
- * Pessoa nova entrando na equipe: cria a pessoa e a liga ao negócio, numa chamada só.
+ * Pessoa entrando na equipe: acha pelo e-mail (ou cria) e a liga ao negócio, numa chamada só.
  *
  *   const bia = await entrarNaEquipe(t, neg.id, { nome: "Bia" }, "membro", sessao.usuarioId);
  */
 export async function entrarNaEquipe(c: Conexao, negocioId: string, p: NovaPessoa, papel: Papel, convidadoPor: string): Promise<Usuario> {
-  const u = await criarUsuario(c, p);
+  const u = await acharOuCriarUsuario(c, p);
   await adicionarMembro(c, negocioId, u.id, papel, convidadoPor);
   return u;
 }

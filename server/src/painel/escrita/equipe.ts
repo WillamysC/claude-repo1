@@ -5,22 +5,29 @@ import { linksProntos } from "../../convite.js";
 import { transacao, type Banco, type Conexao } from "../../db/banco.js";
 import { entrarNaEquipe, listarEquipe, mudarPapel, removerMembro, type MembroDaEquipe, type Papel } from "../../dominio/equipe.js";
 import { novosLinksDaPessoa, type TokensDaPessoa } from "../../dominio/plataforma.js";
+import type { LoginLigado } from "../../login/comum.js";
 import { ehUuid } from "../../dominio/uuid.js";
 import type { ComNegocio, RotaComNegocio } from "../comum.js";
 import { vocePainel } from "../papel.js";
-import { lerCorpoJson, Nome, Telefone, telefoneOuErro } from "./validacao.js";
+import { Email, lerCorpoJson, Nome, Telefone, telefoneOuErro } from "./validacao.js";
 
 /**
  * Tela Equipe do painel (fase 6c): só a dona, e só depois que o admin liberou a tela para o negócio.
  *   GET    /api/painel/<token>/equipe               pessoas da equipe, com papel e último uso
- *   POST   /api/painel/<token>/equipe               { nome, telefone?, papel } → 201 { usuarioId, links, convite }
+ *   POST   /api/painel/<token>/equipe               { nome, email?, telefone?, papel } → 201 { usuarioId, links, convite }
  *   PATCH  /api/painel/<token>/equipe/<id>          { papel }
  *   DELETE /api/painel/<token>/equipe/<id>          tira da equipe (os links dela param na hora)
  *   POST   /api/painel/<token>/equipe/<id>/links    revoga os links da pessoa e gera novos → { links, convite }
  * A última dona não sai nem vira membro (gatilho membro_mantem_dono): a resposta é 422 com a explicação.
  */
-const Pessoa = z.object({ nome: Nome, telefone: Telefone.optional(), papel: z.enum(["dono", "membro"]) });
+const Pessoa = z.object({ nome: Nome, email: Email.optional(), telefone: Telefone.optional(), papel: z.enum(["dono", "membro"]) });
 const NovoPapel = z.object({ papel: z.enum(["dono", "membro"]) });
+
+export interface OpcoesEquipe {
+  publicUrl?: string;
+  /** Com o login ligado, quem é convidada com e-mail não recebe link secreto. */
+  login?: LoginLigado;
+}
 
 const SEM_DONA = "O negócio ficaria sem dona. Passe outra pessoa para dona antes.";
 
@@ -47,9 +54,9 @@ export function pessoaDoPainel(m: MembroDaEquipe, usuarioDaSessao: string): Pess
 /**
  * Registra as rotas da tela Equipe.
  *
- *   montarEquipe(app, banco, comNegocio, cfg.PUBLIC_URL);
+ *   montarEquipe(app, banco, comNegocio, { publicUrl: cfg.PUBLIC_URL, login });
  */
-export function montarEquipe(app: Hono, banco: Banco, comNegocio: ComNegocio, publicUrl?: string): void {
+export function montarEquipe(app: Hono, banco: Banco, comNegocio: ComNegocio, opts: OpcoesEquipe = {}): void {
   const daDona = (fn: RotaComNegocio): ReturnType<ComNegocio> => comNegocio(soDaDona(fn));
   app.get(
     "/api/painel/:token/equipe",
@@ -58,10 +65,10 @@ export function montarEquipe(app: Hono, banco: Banco, comNegocio: ComNegocio, pu
       return c.json({ pessoas: equipe.map((m) => pessoaDoPainel(m, sessao.usuarioId)) });
     }),
   );
-  app.post("/api/painel/:token/equipe", daDona(rotaConvidar(banco, publicUrl)));
+  app.post("/api/painel/:token/equipe", daDona(rotaConvidar(banco, opts)));
   app.patch("/api/painel/:token/equipe/:id", daDona(rotaMudarPapel(banco)));
   app.delete("/api/painel/:token/equipe/:id", daDona(rotaRemover(banco)));
-  app.post("/api/painel/:token/equipe/:id/links", daDona(rotaNovosLinks(banco, publicUrl)));
+  app.post("/api/painel/:token/equipe/:id/links", daDona(rotaNovosLinks(banco, opts.publicUrl)));
 }
 
 function soDaDona(fn: RotaComNegocio): RotaComNegocio {
@@ -87,33 +94,35 @@ function idDaPessoa(c: Context): string | null {
   return ehUuid(id) ? id : null;
 }
 
-function rotaConvidar(banco: Banco, publicUrl?: string): RotaComNegocio {
+function rotaConvidar(banco: Banco, opts: OpcoesEquipe): RotaComNegocio {
   return async (c, neg, sessao) => {
     const b = await lerCorpoJson(c, Pessoa);
     if (!b.ok) return c.json({ erro: b.erro }, 400);
+    const { nome, email, papel } = b.valor;
     const fone = telefoneOuErro(b.valor.telefone);
     if (!fone.ok) return c.json({ erro: fone.erro }, 400);
-    const { pessoa, tokens } = await transacao(banco, async (t) => {
-      const pessoa = await entrarNaEquipe(
-        t,
-        neg.id,
-        { nome: b.valor.nome, telefone: fone.valor ?? undefined },
-        b.valor.papel,
-        sessao.usuarioId,
-      );
-      return { pessoa, tokens: await novosLinksDaPessoa(t, neg.id, pessoa.id, "convite da dona") };
+    if (email && (await jaEstaNaEquipe(banco, neg.id, email))) return c.json({ erro: `${email} já está na equipe.` }, 422);
+    const nova = { nome, email, telefone: fone.valor ?? undefined };
+    const porLogin = opts.login !== undefined && email !== undefined;
+    const { usuarioId, tokens } = await transacao(banco, async (t) => {
+      const { id } = await entrarNaEquipe(t, neg.id, nova, papel, sessao.usuarioId);
+      return { usuarioId: id, tokens: porLogin ? null : await novosLinksDaPessoa(t, neg.id, id, "convite da dona") };
     });
-    const prontos = conviteDaEquipe(c, publicUrl, tokens, sessao, { nome: pessoa.nome, telefone: pessoa.telefone });
-    return c.json({ usuarioId: pessoa.id, ...prontos }, 201);
+    return c.json({ usuarioId, ...conviteDaEquipe(c, opts.publicUrl, tokens, sessao, { nome, telefone: fone.valor, email }) }, 201);
   };
+}
+
+async function jaEstaNaEquipe(banco: Banco, negocioId: string, email: string): Promise<boolean> {
+  const equipe = await listarEquipe(banco, negocioId);
+  return equipe.some((m) => m.usuario.email?.toLowerCase() === email.toLowerCase());
 }
 
 function conviteDaEquipe(
   c: Context,
   publicUrl: string | undefined,
-  tokens: TokensDaPessoa,
+  tokens: TokensDaPessoa | null,
   sessao: Sessao,
-  pessoa: { nome: string | null; telefone: string | null },
+  pessoa: { nome: string | null; telefone: string | null; email?: string },
 ): ReturnType<typeof linksProntos> {
   return linksProntos(c, publicUrl, tokens, { negocio: sessao.negocio.nome ?? "nosso caderno", ...pessoa, para: "equipe" });
 }
@@ -143,6 +152,6 @@ function rotaNovosLinks(banco: Banco, publicUrl?: string): RotaComNegocio {
     const pessoa = id ? (await listarEquipe(banco, neg.id)).find((m) => m.usuario.id === id) : undefined;
     if (!pessoa) return c.json({ erro: "Essa pessoa não está na equipe." }, 404);
     const tokens = await transacao(banco, (t) => novosLinksDaPessoa(t, neg.id, pessoa.usuario.id, "pela dona"));
-    return c.json(conviteDaEquipe(c, publicUrl, tokens, sessao, pessoa.usuario));
+    return c.json(conviteDaEquipe(c, publicUrl, tokens, sessao, { nome: pessoa.usuario.nome, telefone: pessoa.usuario.telefone }));
   };
 }

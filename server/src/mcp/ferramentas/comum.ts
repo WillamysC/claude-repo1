@@ -23,6 +23,8 @@ export interface Contexto {
   tx: <T>(fn: (c: Conexao) => Promise<T>) => Promise<T>;
   /** Endereço público do servidor, para montar links. */
   urlBase?: string;
+  /** Login por e-mail ligado: quem tem e-mail abre o painel sem link secreto. */
+  loginLigado?: boolean;
 }
 
 export type Resposta = { content: { type: "text"; text: string }[]; isError?: boolean };

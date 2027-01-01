@@ -61,12 +61,13 @@ function telaInicio() {
   if (d.voce.verLucro) h += cartaoMeta(m);
   if (d.voce.gerirEquipe)
     h += `<a class="card" href="#equipe" style="text-decoration:none;color:inherit"><span class="eyebrow">Equipe</span><b>Quem anota no caderno</b>
-      <span class="small muted">Adicione ajudantes, cada uma com o próprio link. Lucro e custos continuam só seus.</span></a>`;
+      <span class="small muted">Adicione ajudantes, cada uma com o próprio acesso. Lucro e custos continuam só seus.</span></a>`;
   h += `<section class="secao"><div><h2>Pra cobrar</h2><p class="small muted">fiado com 7 dias ou mais</p></div><div class="lista">${
     cobrar.length ? cobrar.slice(0, 8).map(itemDevedor).join("") : `<p class="vazio">Ninguém com fiado atrasado. 👌</p>`
   }</div></section>`;
   if (!d.negocio.temPix && d.voce.papel === "dono")
     h += `<p class="aviso">A cobrança sai sem Pix. Para incluir, diga no chat sua chave Pix, o nome do recebedor e a cidade.</p>`;
+  h += cartaoMeuAcesso();
   return h;
 }
 

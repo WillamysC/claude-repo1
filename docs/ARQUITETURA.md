@@ -14,7 +14,7 @@
 | Quem entende a frase | Nosso servidor chamando a API do Claude | O próprio assistente dela |
 | Áudio | Nós transcrevendo | Ditado do app do Claude ou do ChatGPT |
 | Custo de LLM e de WhatsApp para nós | Por mensagem | **Zero**: só hospedagem |
-| Acesso | Número de telefone | **Link secreto** por negócio (`/mcp/<token>`); OAuth depois |
+| Acesso | Número de telefone | **Login** por código no e-mail e OAuth no conector (`/mcp`); os links secretos (`/mcp/<token>`) continuam valendo na transição |
 | Cobrança | Texto pronto para encaminhar | Igual: texto + Pix com valor + link `wa.me` para a cliente |
 
 ### Como fica a arquitetura
@@ -49,7 +49,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 |---|---|
 | Ela não usa Claude nem ChatGPT, ou o plano dela não permite conector personalizado | Verificar antes do piloto. É o maior risco de adoção desta versão. No Claude, o conector adicionado no site também aparece no app do celular |
 | Abrir o chat e ativar o conector é mais atrito que mandar mensagem no WhatsApp | Medir na semana 1 (métrica "anotou pelo chat" da seção 1). Se não pegar, o robô do WhatsApp volta (código mantido) |
-| O link vaza (print, encaminhado) | Link tratado como senha; revogar e gerar outro é um comando. OAuth substitui o link depois do piloto |
+| O link vaza (print, encaminhado) | Link tratado como senha; revogar e gerar outro é um comando. Com o login (6d), quem tem e-mail não precisa de link |
 | O assistente arredonda ou reescreve valores | Instruções do conector + texto de confirmação curto; avaliar nas conversas reais do piloto |
 | Os menus de conector do Claude/ChatGPT mudam | Guia de conexão no `server/README.md`, revisado na hora de instalar |
 
@@ -65,7 +65,7 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
 | Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
 | Piloto de 4 semanas (fase 5) | ⏳ Próximo: seguir `docs/PILOTO.md` |
-| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c ✅ equipe no painel · 6d (OAuth) a seguir |
+| Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c ✅ equipe no painel · 6d ✅ login por e-mail e OAuth |
 
 ### 0.1 Mudança de escopo (01/12/2026): equipe por negócio e admin da plataforma
 
@@ -100,7 +100,17 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | 6a. Base invisível | Semanas 1–2 do piloto | Migração `007_usuarios_e_papeis` (`usuario`, `membro`, `negocio.situacao`, `acesso.usuario_id`, `lancamento.autor_id`), uma dona para cada negócio existente, sessão com papel, `pode()`, ferramentas filtradas por papel | ✅ |
 | 6b. Console do admin | Semanas 2–3 | `/admin`: negócios com métricas (substitui as consultas manuais do `PILOTO.md`), criar negócio e convite da dona (substitui o `criar-acesso`), suspender e reativar, novos links da dona, auditoria das ações (migração `008_admin`; link pessoal por `npm run criar-admin` ou SQL Editor, guia em `docs/PUBLICAR.md`) | ✅ |
 | 6c. Equipe no painel | Semanas 3–4, liberada por negócio | Tela Equipe (convite por `wa.me`, papel, remover, último uso, links de cada pessoa), autor nos lançamentos, lucro e configurações só para a dona, instruções do conector para quem não é a dona. A tela só aparece depois que o admin libera o negócio (**Liberar tela Equipe** no console; migração `009_equipe_liberada`) | ✅ |
-| 6d. OAuth | Depois da decisão do piloto | Login no painel e OAuth no conector MCP no lugar dos links secretos | ⏳ |
+| 6d. Login e OAuth | Depois do piloto | Login por código no e-mail (Resend), OAuth 2.1 no conector, tela "Meu acesso" (migração `010_login_e_oauth`). Liga com `RESEND_API_KEY` e `EMAIL_REMETENTE` | ✅ |
+
+**Como funciona o login (6d):**
+
+- **Código no e-mail:** 6 números, 10 minutos, uso único, 5 tentativas, 1 pedido por minuto e 5 por hora. A resposta é a mesma para e-mail sem cadastro.
+- **Painel:** a sessão fica num cookie (90 dias) e o endereço é `/painel/<id do negócio>`, sem segredo. A equipe e a situação do negócio são conferidas a cada pedido.
+- **Conector:** `https://SERVIDOR/mcp`, com registro dinâmico do aplicativo, PKCE obrigatório e a tela de permissão. O token de uso vale 1 hora; o de renovação, 60 dias, e é trocado a cada uso. Só aceitamos resposta em endereços do Claude, do ChatGPT ou do próprio computador (`src/oauth/clientes.ts`).
+- **Os tokens do OAuth ficam em `acesso`**, como os links: sair da equipe ou "Links novos" derruba os dois.
+- **O e-mail identifica a pessoa entre negócios.** Por isso, quem já tem e-mail não o troca pelo painel: o link de um negócio não pode tomar o login dos outros.
+- **Ainda por link:** o console do admin.
+- **Transição:** os links antigos seguem valendo até alguém os revogar. Desligá-los para todos é uma decisão à parte.
 
 As seções 3 a 6, 8 e 11 abaixo descrevem o **robô do WhatsApp**, que está **adiado**. O código e o passo a passo da Meta ficam em `server/src/whatsapp/` e `docs/WHATSAPP-ROBO.md`.
 

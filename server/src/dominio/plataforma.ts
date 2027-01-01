@@ -18,7 +18,7 @@ export interface TokensDaPessoa {
 const VALIDADE_PAINEL_CONVITE_DIAS = 30;
 
 /**
- * Cria o negócio com a dona e já gera os links dela.
+ * Cria o negócio com a dona e gera os links dela (`porLogin`: não gera, ela entra com o e-mail).
  *
  *   const { negocio, tokens } = await criarNegocioPeloAdmin(t, "Dudus da Vila", { nome: "Lúcia" });
  */
@@ -26,9 +26,10 @@ export async function criarNegocioPeloAdmin(
   c: Conexao,
   nome: string,
   dona: NovaPessoa,
-): Promise<{ negocio: Negocio; tokens: TokensDaPessoa }> {
+  porLogin = false,
+): Promise<{ negocio: Negocio; tokens: TokensDaPessoa | null }> {
   const negocio = await criarNegocio(c, nome, dona);
-  const tokens = (await novosLinksDaDona(c, negocio.id))!;
+  const tokens = porLogin ? null : await novosLinksDaDona(c, negocio.id);
   return { negocio, tokens };
 }
 
@@ -82,6 +83,8 @@ export async function liberarEquipe(c: Conexao, negocioId: string, liberada: boo
  * (vai pelo WhatsApp da dona).
  *
  *   textoConvite("Dudus da Vila", "Lúcia", { mcp: "https://x/mcp/a", painel: "https://x/painel/b" })
+ * Com `email`, os endereços não têm segredo: a pessoa entra com o código que chega no e-mail.
+ *
  *   textoConvite("Dudus da Vila", "Bia", links, "equipe") // "Oi, Bia! Você agora faz parte da equipe do Caderninho do Dudus da Vila."
  */
 export function textoConvite(
@@ -89,14 +92,24 @@ export function textoConvite(
   nome: string | null,
   links: { mcp: string; painel: string },
   para: "dona" | "equipe" = "dona",
+  email?: string,
 ): string {
   const abertura =
     para === "dona" ? `O Caderninho do ${negocio} está pronto.` : `Você agora faz parte da equipe do Caderninho do ${negocio}.`;
+  if (email) return textoConviteComLogin(`Oi${nome ? `, ${nome}` : ""}! ${abertura}`, links, email);
   return [
     `Oi${nome ? `, ${nome}` : ""}! ${abertura}`,
     `Para anotar pelo Claude ou ChatGPT, adicione este conector:\n${links.mcp}`,
     `Para ver e anotar pelo celular, abra o painel (vale 30 dias; depois peça outro no chat):\n${links.painel}`,
     "Guarde os dois links como senha: quem tiver o link mexe no caderno.",
+  ].join("\n\n");
+}
+
+function textoConviteComLogin(saudacao: string, links: { mcp: string; painel: string }, email: string): string {
+  return [
+    saudacao,
+    `Para ver e anotar pelo celular, abra e entre com o e-mail ${email} (chega um código de 6 números):\n${links.painel}`,
+    `Para anotar pelo Claude ou ChatGPT, adicione este conector e entre com o mesmo e-mail:\n${links.mcp}`,
   ].join("\n\n");
 }
 

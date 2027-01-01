@@ -6,46 +6,55 @@ import { donoPrincipal } from "../dominio/equipe.js";
 import { criarNegocioPeloAdmin, liberarEquipe, mudarSituacao, novosLinksDaDona } from "../dominio/plataforma.js";
 import { ehUuid } from "../dominio/uuid.js";
 import { linksProntos } from "../convite.js";
-import { lerCorpoJson, Nome, Telefone, telefoneOuErro } from "../painel/escrita/validacao.js";
+import { Email, lerCorpoJson, Nome, Telefone, telefoneOuErro } from "../painel/escrita/validacao.js";
+import type { LoginLigado } from "../login/comum.js";
 import type { ComAdmin, RotaDoAdmin } from "./comum.js";
 
 /**
  * Console do admin: rotas que gravam. Cada uma grava a auditoria na mesma transação.
- *   POST /api/admin/<token>/negocios                 { nome, donaNome?, donaTelefone? } → 201 { negocioId, links, convite }
+ *   POST /api/admin/<token>/negocios                 { nome, donaNome?, donaEmail?, donaTelefone? } → 201 { negocioId, links, convite }
  *   POST /api/admin/<token>/negocios/<id>/situacao   { situacao: "ativo" | "suspenso" }
  *   POST /api/admin/<token>/negocios/<id>/links      revoga os links da dona e gera novos → { links, convite }
  *   POST /api/admin/<token>/negocios/<id>/equipe     { liberada: boolean } → libera a tela Equipe para a dona
  * Os links aparecem só na resposta (o banco guarda o hash); o convite é um link wa.me com a mensagem pronta.
  */
-const NovoNegocio = z.object({ nome: Nome, donaNome: Nome.optional(), donaTelefone: Telefone.optional() });
+const NovoNegocio = z.object({ nome: Nome, donaNome: Nome.optional(), donaEmail: Email.optional(), donaTelefone: Telefone.optional() });
 const NovaSituacao = z.object({ situacao: z.enum(["ativo", "suspenso"]) });
 const LiberacaoEquipe = z.object({ liberada: z.boolean() });
+
+export interface OpcoesEscritaAdmin {
+  publicUrl?: string;
+  login?: LoginLigado;
+}
 
 /**
  * Registra as rotas que gravam do console do admin.
  *
- *   montarEscritaAdmin(app, banco, criarComAdmin(banco, log), cfg.PUBLIC_URL);
+ *   montarEscritaAdmin(app, banco, criarComAdmin(banco, log), { publicUrl: cfg.PUBLIC_URL, login });
  */
-export function montarEscritaAdmin(app: Hono, banco: Banco, comAdmin: ComAdmin, publicUrl?: string): void {
-  app.post("/api/admin/:token/negocios", comAdmin(criarNegocioRota(banco, publicUrl)));
+export function montarEscritaAdmin(app: Hono, banco: Banco, comAdmin: ComAdmin, opts: OpcoesEscritaAdmin = {}): void {
+  app.post("/api/admin/:token/negocios", comAdmin(criarNegocioRota(banco, opts)));
   app.post("/api/admin/:token/negocios/:id/situacao", comAdmin(mudarSituacaoRota(banco)));
-  app.post("/api/admin/:token/negocios/:id/links", comAdmin(novosLinksRota(banco, publicUrl)));
+  app.post("/api/admin/:token/negocios/:id/links", comAdmin(novosLinksRota(banco, opts.publicUrl)));
   app.post("/api/admin/:token/negocios/:id/equipe", comAdmin(liberarEquipeRota(banco)));
 }
 
-function criarNegocioRota(banco: Banco, publicUrl?: string): RotaDoAdmin {
+function criarNegocioRota(banco: Banco, opts: OpcoesEscritaAdmin): RotaDoAdmin {
   return async (c, adminId) => {
     const b = await lerCorpoJson(c, NovoNegocio);
     if (!b.ok) return c.json({ erro: b.erro }, 400);
     const fone = telefoneOuErro(b.valor.donaTelefone);
     if (!fone.ok) return c.json({ erro: fone.erro }, 400);
+    const { nome, donaNome, donaEmail } = b.valor;
+    const dona = { nome: donaNome, email: donaEmail, telefone: fone.valor ?? undefined };
+    const porLogin = opts.login !== undefined && donaEmail !== undefined;
     const { negocio, tokens } = await transacao(banco, async (t) => {
-      const r = await criarNegocioPeloAdmin(t, b.valor.nome, { nome: b.valor.donaNome, telefone: fone.valor ?? undefined });
-      await registrarAuditoria(t, { usuarioId: adminId, acao: "criar_negocio", negocioId: r.negocio.id, detalhe: b.valor.nome });
+      const r = await criarNegocioPeloAdmin(t, nome, dona, porLogin);
+      await registrarAuditoria(t, { usuarioId: adminId, acao: "criar_negocio", negocioId: r.negocio.id, detalhe: nome });
       return r;
     });
-    const quem = { negocio: b.valor.nome, nome: b.valor.donaNome ?? null, telefone: fone.valor, para: "dona" as const };
-    return c.json({ negocioId: negocio.id, ...linksProntos(c, publicUrl, tokens, quem) }, 201);
+    const quem = { negocio: nome, nome: donaNome ?? null, telefone: fone.valor, email: donaEmail, para: "dona" as const };
+    return c.json({ negocioId: negocio.id, ...linksProntos(c, opts.publicUrl, tokens, quem) }, 201);
   };
 }
 

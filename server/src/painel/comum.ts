@@ -4,6 +4,9 @@ import type { Banco } from "../db/banco.js";
 import type { Negocio } from "../dominio/negocio.js";
 import { pode, type Acao } from "../dominio/permissoes.js";
 import type { Log } from "../log.js";
+import { mesmaOrigem, type LoginLigado } from "../login/comum.js";
+import { pessoaLogada, sessaoNoNegocio } from "../login/sessao.js";
+import { ehUuid } from "../dominio/uuid.js";
 import { medirUso, resultadoHttp } from "../uso.js";
 
 /** Cabeçalhos de toda resposta do painel. O token está no caminho: nada de cache, nada de referer. */
@@ -42,18 +45,33 @@ export function acaoDoPainel(c: Context): string {
 }
 
 /**
- * Envolve uma rota da API do painel: põe os cabeçalhos, confere o link (escopo "painel", não vencido)
+ * Quem está abrindo o painel. O caminho traz o link secreto (/painel/<token>) ou, com o login ligado, o id do negócio
+ * (/painel/<uuid>), e aí quem vale é o cookie. Com cookie, só grava quem vem da nossa página (CSRF).
+ *
+ *   const sessao = await sessaoDoPainel(c, banco, login);
+ */
+export async function sessaoDoPainel(c: Context, banco: Banco, login?: LoginLigado): Promise<Sessao | null> {
+  const codigo = c.req.param("token") ?? "";
+  if (!login || !ehUuid(codigo)) return sessaoPorToken(banco, codigo, "painel");
+  if (c.req.method !== "GET" && !mesmaOrigem(c, login.urlBase)) return null;
+  const pessoa = await pessoaLogada(c, banco, login.urlBase);
+  return pessoa ? sessaoNoNegocio(banco, pessoa.usuarioId, codigo) : null;
+}
+
+/**
+ * Envolve uma rota da API do painel: põe os cabeçalhos, confere o acesso (link de escopo "painel" ou login),
  * registra o uso (sem conteúdo) e transforma erro inesperado em 500 com mensagem simples.
  *
  *   const comNegocio = criarComNegocio(banco, log);
  *   app.get("/api/painel/:token", comNegocio(async (c, neg) => c.json(await montarResumo(banco, neg))));
  */
-export function criarComNegocio(banco: Banco, log?: Log): ComNegocio {
+export function criarComNegocio(banco: Banco, log?: Log, login?: LoginLigado): ComNegocio {
   return (fn) => async (c) => {
     aplicarCabecalhosSeguros(c);
     try {
-      const sessao = await sessaoPorToken(banco, c.req.param("token") ?? "", "painel");
-      if (!sessao) return c.json({ erro: "Link vencido ou inválido. Peça um novo no chat." }, 401);
+      const sessao = await sessaoDoPainel(c, banco, login);
+      if (!sessao)
+        return c.json({ erro: login ? "Seu acesso venceu. Entre de novo." : "Link vencido ou inválido. Peça um novo no chat." }, 401);
       const alvo = { banco, negocioId: sessao.negocio.id, canal: "painel" as const };
       return await medirUso(
         alvo,

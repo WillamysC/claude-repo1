@@ -13,7 +13,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 | Acesso por link secreto, um por negócio            | ✅ Pronto (`npm run criar-acesso`)                                                                                                                                                                                                                                                                |
 | Robô no WhatsApp (Cloud API da Meta)               | ⏸️ Código mantido, **desligado**. Liga sozinho se as variáveis `WHATSAPP_*` forem preenchidas                                                                                                                                                                                                     |
 | **Painel web**                                     | ✅ Pronto: início, fiado, clientes com extrato, lucro e simulação; **anota** vendas (catálogo ou avulso, fiado, pago ou parte), pagamentos, desfazer e clientes (com endereço e observação). Vender fica no centro da barra, como no app. Link pedido no chat ("me manda o painel"), vale 30 dias |
-| Login com OAuth (no lugar do link secreto)         | ⏳ Depois do piloto                                                                                                                                                                                                                                                                               |
+| Login por e-mail e OAuth no conector               | ✅ Pronto. Liga com `RESEND_API_KEY` e `EMAIL_REMETENTE`; os links secretos continuam valendo                                                                                                                                                                                                     |
 
 ## Ferramentas do conector
 
@@ -64,12 +64,14 @@ O **console do admin** (`/admin/<código>`, fase 6b) lista os negócios com as c
 
 Com a **tela Equipe** liberada (fase 6c), a dona adiciona pessoas pelo painel, cada uma com os próprios links. Quem é da equipe anota e cobra, mas não vê lucro, custos nem configurações, e só desfaz o que ela mesma anotou.
 
+Com o **login** ligado (fase 6d), a pessoa entra em `/entrar` com um código de 6 números enviado por e-mail (Resend), e o conector é `https://.../mcp`, sem segredo, com OAuth. Quem já usa link cadastra o e-mail em **Meu acesso**, no painel; lá também se veem e desligam os aplicativos conectados.
+
 ## Publicar
 
 Passo a passo para **Neon (banco) + Render (servidor)**, os dois no plano grátis, em [`../docs/PUBLICAR.md`](../docs/PUBLICAR.md). Em resumo:
 
 - Banco: Neon, conexão direta com `sslmode=verify-full`. As tabelas são criadas na primeira subida.
-- Servidor: Render, Web Service com runtime Docker, Root Directory `server`, plano Free, verificação de saúde em **`/ping`** (não toca no banco, para o Neon poder dormir). Variáveis: `DATABASE_URL` e `PUBLIC_URL`.
+- Servidor: Render, Web Service com runtime Docker, Root Directory `server`, plano Free, verificação de saúde em **`/ping`** (não toca no banco, para o Neon poder dormir). Variáveis: `DATABASE_URL` e `PUBLIC_URL`; para o login, `RESEND_API_KEY` e `EMAIL_REMETENTE`.
 - Link do console do admin: uma consulta no SQL Editor do Neon (está no guia), ou `npm run criar-admin` do seu computador. Os negócios e os links das donas saem do console.
 - Supabase também funciona: use a conexão "Session pooler" e o certificado do projeto em `DATABASE_SSL_CA`.
 
@@ -98,6 +100,8 @@ O código da primeira versão continua em `src/whatsapp/`, `src/fila.ts` e `src/
 | `src/acesso.ts`, `src/criar-acesso.ts`               | Links de acesso (só o hash fica no banco)                                                                                                                                                                                                                                                               |
 | `src/admin/`, `admin-web/`, `src/criar-admin.ts`     | Console do admin da plataforma: negócios, convites, suspensão, auditoria                                                                                                                                                                                                                                |
 | `src/dominio/equipe.ts`, `src/dominio/permissoes.ts` | Equipe do negócio (dona e membros) e o que cada papel pode fazer                                                                                                                                                                                                                                        |
+| `src/login/`, `entrar-web/`, `src/correio/`          | Login por código no e-mail: código, sessão (cookie), página de entrada e permissão; envio pelo Resend                                                                                                                                                                                                   |
+| `src/oauth/`                                         | OAuth do conector: registro de aplicativos, autorização, tokens                                                                                                                                                                                                                                         |
 | `src/log.ts`                                         | Log estruturado (JSON por linha); scripts de linha de comando escrevem texto simples                                                                                                                                                                                                                    |
 | `src/dominio/`                                       | Regras do negócio, sem HTTP: `livro.ts` (lançamentos e fiado), `clientes.ts`, `negocio.ts`, `catalogo.ts`, `custos-fixos.ts`, `lucro.ts`, `pix.ts`, `textos.ts`, `datas.ts`, `resolucao.ts`; `relatorios.ts` (leitura) e `operacoes.ts` (regras de escrita), compartilhados pelo conector e pelo painel |
 | `src/db/`                                            | Interface do banco (o resto do código não importa `pg`), transação e migrações                                                                                                                                                                                                                          |

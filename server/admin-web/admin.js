@@ -59,6 +59,9 @@ function linhaAuditoria(a) {
 }
 
 function blocoLinks(r) {
+  if (r.porLogin)
+    return `<p>A dona já pode entrar com o e-mail dela em <code>${esc(r.links.painel)}</code></p>
+      <div><a class="botao" href="${esc(r.convite)}" target="_blank" rel="noopener noreferrer">Enviar convite pelo WhatsApp</a></div>`;
   return `<p class="aviso">Os links aparecem só agora. Envie à dona e não guarde em lugar aberto.</p>
     <div><b>Conector (Claude ou ChatGPT)</b><code>${esc(r.links.mcp)}</code></div>
     <div><b>Painel (vale 30 dias)</b><code>${esc(r.links.painel)}</code></div>

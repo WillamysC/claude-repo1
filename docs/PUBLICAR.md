@@ -99,7 +99,7 @@ Num serviço gratuito de monitoramento, como o [UptimeRobot](https://uptimerobot
 ## 5. Conectar no Claude
 
 1. No [claude.ai](https://claude.ai), **Configurações → Conectores → Adicionar conector personalizado**.
-2. Nome: `Caderninho`. URL: o link do passo 3. Sem OAuth. Adicionar.
+2. Nome: `Caderninho`. URL: o link do passo 3, sem OAuth. Com o login da seção 6, use `https://SEU-ENDERECO/mcp` e entre com o e-mail quando o Claude abrir a página.
 3. Numa conversa nova, ative o conector no menu de ferramentas (ícone abaixo da caixa de texto).
 4. Teste: *"Configura meu negócio: nome Dudus da Vila, Pix maria@email.com, nome Maria Silva, cidade Recife"*. Depois: *"Cadastra o dudu de morango a 2,50, custa 0,85"* e *"A Ana levou 3 de morango fiado"* (ele vai perguntar se a Ana é cliente nova).
 5. No celular, o mesmo conector aparece no app do Claude. Dá para ditar em vez de digitar.
@@ -107,6 +107,25 @@ Num serviço gratuito de monitoramento, como o [UptimeRobot](https://uptimerobot
 Na primeira vez que o Claude usar uma ferramenta que grava, ele pede permissão. Dá para escolher "permitir sempre" para as do Caderninho.
 
 **ChatGPT:** os conectores MCP personalizados ficam no **modo desenvolvedor** (*Configurações → Apps e conectores → Avançado*), disponível em alguns planos. Crie um conector com o mesmo link, sem autenticação.
+
+## 6. Login por e-mail e OAuth (Resend)
+
+Sem este passo, tudo funciona só com os links secretos.
+
+1. Em [resend.com](https://resend.com), **Domains → Add Domain**: cadastre um domínio seu e crie no DNS os registros que ele mostrar. Espere ficar **Verified**. Sem domínio verificado, o Resend só envia para o e-mail da sua própria conta.
+2. **API Keys → Create API Key**, com permissão só de envio (*Sending access*).
+3. No Render, em **Environment**, crie as duas variáveis e salve (`PUBLIC_URL` já precisa existir):
+
+   | Variável | Valor |
+   |---|---|
+   | `RESEND_API_KEY` | a chave do passo 2 (segredo: só no Render) |
+   | `EMAIL_REMETENTE` | `Caderninho <entrar@SEUDOMINIO>` |
+
+   Com só uma delas preenchida o servidor não sobe, e o log diz qual falta.
+4. Teste: abra um painel pelo link atual, toque em **Meu acesso**, cadastre o seu e-mail e confirme o código.
+5. No Claude ou no ChatGPT, adicione um conector com `https://SEU-ENDERECO/mcp` (sem código no final) e entre com o mesmo e-mail. Depois, remova o conector antigo.
+
+Quem já usa: cada pessoa cadastra o próprio e-mail em **Meu acesso**. Quem entra agora: preencha o e-mail ao criar o negócio (admin) ou ao adicionar a pessoa (Equipe), e o convite já sai sem link secreto.
 
 ## Se algo der errado
 
@@ -118,6 +137,7 @@ Na primeira vez que o Claude usar uma ferramenta que grava, ele pede permissão.
 | `/saude` responde `{"ok":false}` | O servidor subiu mas não alcança o banco; veja o log |
 | SQL Editor: `relation "negocio" does not exist` | O servidor ainda não subiu nenhuma vez com sucesso (é ele que cria as tabelas). Confira o passo 2.6 |
 | O Claude diz que não conseguiu conectar ou demorou demais | O servidor estava dormindo. Abra `https://SEU-ENDERECO/ping` no navegador, espere responder e tente de novo. Configure o passo 4 |
+| O código não chega | Procure no spam. Depois, veja no log "o código por e-mail não saiu" (403: domínio não verificado no Resend). Sem essa linha, o e-mail digitado provavelmente não está cadastrado: a tela não avisa, de propósito |
 | O Claude diz que o link é inválido | Confira o link inteiro, com `/mcp/` e o código de 64 caracteres |
 
 ## Outras opções de hospedagem do servidor

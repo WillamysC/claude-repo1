@@ -42,6 +42,7 @@ O próprio teste cria e apaga o banco `caderninho_teste`.
 - Injete as dependências por parâmetro ou construtor, não por variável global ou import. `index.ts` é o único lugar que lê `process.env` e cria as dependências de verdade. Os scripts de linha de comando (`criar-acesso.ts`, `criar-admin.ts`, `db/migrar.ts`) também leem o ambiente, porque eles mesmos são pontos de entrada.
 - Bibliotecas de terceiros ficam atrás de uma interface fina, do projeto:
   - Postgres: `src/db/banco.ts` (`Conexao`, `Banco`). Só esse arquivo importa `pg`.
+  - E-mail (Resend): `src/correio/correio.ts` (`Correio`).
   - WhatsApp Cloud API: `src/whatsapp/mensageiro.ts` (`Mensageiro`).
   - Hono, zod e o SDK do MCP são o framework do servidor e são usados diretamente.
 
@@ -52,6 +53,7 @@ O próprio teste cria e apaga o banco `caderninho_teste`.
 - `src/admin/`: console do admin da plataforma (rotas finas; regras em `dominio/plataforma.ts`, números em `dominio/metricas.ts`). Só contagens: o admin não lê fiado nem clientes.
 - `src/painel/`: rotas finas. O JSON das telas é montado em `resumo.ts`; as validações ficam em `escrita/validacao.ts`.
 - Prefira módulos pequenos e focados a arquivos que fazem tudo.
+- `src/login/` e `src/oauth/`: entrada por e-mail e OAuth do conector. Segredo (código, cookie, token) só vai ao banco como hash.
 - `docs/prototipo/index.html` é o protótipo de um arquivo só (abre no navegador sem instalar nada) e fica fora destas regras.
 
 ## Formatação

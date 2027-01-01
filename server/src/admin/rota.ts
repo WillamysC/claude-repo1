@@ -7,6 +7,7 @@ import { acoesDoNegocio, listarNegociosAdmin, semanasDoNegocio, type AcaoNaSeman
 import type { SituacaoNegocio } from "../dominio/negocio.js";
 import { ehUuid } from "../dominio/uuid.js";
 import type { Log } from "../log.js";
+import type { LoginLigado } from "../login/comum.js";
 import { aplicarCabecalhosSeguros, CSP_PAGINA } from "../painel/comum.js";
 import { carregarPainelWeb, servirEstatico, type PaginasPainel } from "../painel/estaticos.js";
 import { criarComAdmin } from "./comum.js";
@@ -35,6 +36,8 @@ export interface DetalheNegocioAdmin {
 
 export interface OpcoesAdmin {
   publicUrl?: string;
+  /** Com o login ligado, a dona cadastrada com e-mail não recebe link secreto. */
+  login?: LoginLigado;
   log?: Log;
   paginas?: PaginasPainel;
 }
@@ -59,7 +62,7 @@ export function montarAdmin(app: Hono, banco: Banco, opts: OpcoesAdmin = {}): vo
       return detalhe ? c.json(detalhe) : c.json({ erro: `Negócio não encontrado (recebi "${id}")` }, 404);
     }),
   );
-  montarEscritaAdmin(app, banco, comAdmin, opts.publicUrl);
+  montarEscritaAdmin(app, banco, comAdmin, opts);
 }
 
 async function detalheDoNegocio(banco: Banco, id: string): Promise<DetalheNegocioAdmin | null> {

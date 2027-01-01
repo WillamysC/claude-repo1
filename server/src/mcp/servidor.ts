@@ -61,13 +61,14 @@ function medirFerramentas(s: McpServer, alvo: AlvoDoUso): void {
  *
  *   const servidor = criarServidorMcp(banco, sessao, { urlBase: "https://caderninho.exemplo" });
  */
-export function criarServidorMcp(banco: Banco, sessao: Sessao, opts: { urlBase?: string } = {}): McpServer {
+export function criarServidorMcp(banco: Banco, sessao: Sessao, opts: { urlBase?: string; loginLigado?: boolean } = {}): McpServer {
   const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: instrucoesPara(sessao.papel) });
   const neg = sessao.negocio;
   medirFerramentas(s, { banco, negocioId: neg.id, canal: "mcp" });
   restringirFerramentas(s, sessao.papel);
   const tx = <T>(fn: (c: Conexao) => Promise<T>): Promise<T> => transacao(banco, fn);
-  const ctx: Contexto = { s, banco, neg, usuarioId: sessao.usuarioId, papel: sessao.papel, tx, urlBase: opts.urlBase };
+  const { usuarioId, papel } = sessao;
+  const ctx: Contexto = { s, banco, neg, usuarioId, papel, tx, urlBase: opts.urlBase, loginLigado: opts.loginLigado };
   registrarNegocio(ctx);
   registrarClientes(ctx);
   registrarVendas(ctx);

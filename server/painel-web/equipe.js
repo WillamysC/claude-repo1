@@ -23,13 +23,16 @@ function telaEquipe() {
   if (!equipe) return `<p class="carregando" id="carregando">Abrindo a equipe…</p>`;
   let h = cabecalho("Equipe", dados.negocio.nome || "Caderninho");
   h += `<section class="secao"><div><h2>Quem anota no caderno</h2>
-    <p class="small muted">Cada pessoa tem os próprios links. Quem sai da equipe perde o acesso na hora. Lucro, custos e configurações são só da dona.</p></div>
+    <p class="small muted">Cada pessoa tem o próprio acesso. Quem sai da equipe perde o acesso na hora. Lucro, custos e configurações são só da dona.</p></div>
     <div class="lista">${equipe.pessoas.map(itemPessoa).join("")}</div></section>`;
   h += `<p><button type="button" class="prim" data-act="eq-convidar">Adicionar pessoa</button></p><div id="eq-resultado"></div>`;
   return h;
 }
 
 function blocoLinksEquipe(r, nome) {
+  if (r.porLogin)
+    return `<section class="card stack"><p>${esc(nome)} já pode entrar com o e-mail dela. Envie o convite com o passo a passo.</p>
+      <a class="btn wa" href="${esc(r.convite)}" target="_blank" rel="noopener noreferrer">${ICO_WA}Enviar pelo WhatsApp</a></section>`;
   return `<section class="card stack"><p class="aviso">Links de ${esc(nome)}: aparecem só agora. Envie pelo WhatsApp e não guarde em lugar aberto.</p>
     <p class="small"><b>Conector (Claude ou ChatGPT)</b><br><code style="word-break:break-all">${esc(r.links.mcp)}</code></p>
     <p class="small"><b>Painel (vale 30 dias)</b><br><code style="word-break:break-all">${esc(r.links.painel)}</code></p>
@@ -41,12 +44,13 @@ function folhaConvite() {
     "Adicionar pessoa",
     `<form id="f-equipe" class="stack">
     <label class="campo">Nome<input id="eq-nome" required maxlength="80" autocomplete="off"></label>
+    ${dados.temLogin ? `<label class="campo">E-mail (para entrar com código, sem link secreto)<input id="eq-email" type="email" maxlength="254" autocomplete="off"></label>` : ""}
     <label class="campo">WhatsApp<input id="eq-fone" inputmode="tel" placeholder="(81) 99999-9999"></label>
     <fieldset class="campo"><legend>Papel</legend>
       <label><input type="radio" name="eq-papel" value="membro" checked> Equipe: anota vendas e pagamentos, vê clientes e cobra</label>
       <label><input type="radio" name="eq-papel" value="dono"> Dona: tudo, inclusive lucro, custos e a equipe</label></fieldset>
     <div id="eq-aviso"></div>
-    <div class="folha-pe"><button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Adicionar e gerar links</button></div></form>`,
+    <div class="folha-pe"><button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Adicionar</button></div></form>`,
     () => $("#eq-nome").focus(),
   );
 }
@@ -64,7 +68,12 @@ async function recarregarEquipe(resultadoHtml) {
 async function salvarConvite() {
   const nome = $("#eq-nome").value.trim();
   const papel = document.querySelector('input[name="eq-papel"]:checked').value;
-  const r = await enviar("POST", "/equipe", { nome, telefone: $("#eq-fone").value.trim() || undefined, papel });
+  const r = await enviar("POST", "/equipe", {
+    nome,
+    email: $("#eq-email")?.value.trim() || undefined,
+    telefone: $("#eq-fone").value.trim() || undefined,
+    papel,
+  });
   if (!r.ok) {
     $("#eq-aviso").innerHTML = `<p class="aviso">${esc(r.erro || "Não consegui adicionar.")}</p>`;
     return;
