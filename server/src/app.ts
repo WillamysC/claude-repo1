@@ -2,7 +2,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import type { Banco } from "./db/banco.js";
 import type { Log } from "./log.js";
 import { montarAdmin } from "./admin/rota.js";
-import type { LoginLigado } from "./login/comum.js";
+import { levarAoEnderecoOficial, type LoginLigado } from "./login/comum.js";
 import { montarLogin } from "./login/rota.js";
 import { montarMcp } from "./mcp/rota.js";
 import { montarOauth } from "./oauth/rota.js";
@@ -59,6 +59,8 @@ export function criarApp(d: DepsApp): Hono {
   // strict: false aceita os caminhos com ou sem barra no final (alguns clientes MCP acrescentam).
   const app = new Hono({ strict: false });
   if (d.log) app.use("*", logDeRequisicao(d.log));
+
+  if (d.login) app.use("*", levarAoEnderecoOficial(d.login.urlBase));
 
   // Para verificação de saúde e "mantenha acordado": não toca no banco, então não acorda o Neon.
   app.get("/ping", (c) => c.text("ok"));

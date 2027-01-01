@@ -139,6 +139,24 @@ describe("limites da sessão", () => {
   });
 });
 
+describe("endereço antigo, depois de trocar de domínio", () => {
+  const noAntigo = (caminho: string, method = "GET") => app.request(caminho, { method, headers: { host: "antigo.onrender.com" } });
+
+  it("as páginas vão para o oficial, com o mesmo caminho (regressão: login no antigo não conseguia gravar)", async () => {
+    for (const caminho of ["/painel/AbCdEfGhIj", "/entrar?negocio=1", "/admin/AbCdEfGhIj", "/oauth/autorizar?client_id=1"]) {
+      const r = await noAntigo(caminho);
+      expect([r.status, r.headers.get("location")]).toEqual([302, `${BASE}${caminho}`]);
+    }
+    expect((await app.request("/entrar", { headers: { host: "caderninho.test" } })).status).toBe(200);
+  });
+
+  it("o conector e a saúde continuam respondendo no endereço antigo", async () => {
+    expect((await noAntigo("/ping")).status).toBe(200);
+    expect((await noAntigo("/mcp/link-que-nao-existe-123456789", "POST")).status).toBe(401);
+    expect((await noAntigo("/painel-web/app.js")).status).toBe(200);
+  });
+});
+
 describe("passar do link para o login", () => {
   async function abrirPorLink(nome = "Dudus") {
     const neg = await criarNegocio(banco, nome, { nome: "Lúcia" });
