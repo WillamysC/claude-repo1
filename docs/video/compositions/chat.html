@@ -1,0 +1,444 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Bricolage Grotesque";
+      src: url("assets/fonts/bricolage-grotesque.woff2") format("woff2");
+      font-weight: 200 800;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #eef1ef;
+      color: #15202a;
+      font-family: Inter, sans-serif;
+    }
+    /* Textos à esquerda: uma frase por troca de mensagens. */
+    #chat-eyebrow {
+      position: absolute;
+      left: 140px;
+      top: 300px;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #1f5fbf;
+    }
+    #chat-eyebrow span {
+      color: #5b6873;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      text-transform: none;
+    }
+    .chat-legenda {
+      position: absolute;
+      left: 140px;
+      top: 352px;
+      width: 560px;
+    }
+    .chat-legenda h2 {
+      font: 800 76px/1.02 "Bricolage Grotesque", sans-serif;
+      letter-spacing: -0.035em;
+    }
+    .chat-legenda h2 mark {
+      background: linear-gradient(transparent 58%, #ffe45c 58%, #ffe45c 92%, transparent 92%);
+      color: inherit;
+    }
+    .chat-legenda p {
+      margin-top: 26px;
+      font-size: 30px;
+      line-height: 1.35;
+      color: #5b6873;
+    }
+    /* Janela de conversa genérica (não imita nenhum app específico). */
+    #chat-janela {
+      position: absolute;
+      left: 780px;
+      top: 90px;
+      width: 1000px;
+      height: 900px;
+      background: #ffffff;
+      border: 1px solid #dce2e0;
+      border-radius: 30px;
+      box-shadow: 0 30px 80px rgba(21, 32, 42, 0.12);
+      overflow: hidden;
+    }
+    #chat-topo {
+      height: 84px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 32px;
+      border-bottom: 1px solid #dce2e0;
+      font-size: 24px;
+      font-weight: 600;
+    }
+    #chat-topo .conectado {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: #e2f3ea;
+      color: #136136;
+      font-size: 19px;
+      font-weight: 600;
+    }
+    #chat-topo .conectado i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #1b7f4b;
+    }
+    .avatar-ia {
+      width: 44px;
+      height: 44px;
+      flex: none;
+      border-radius: 50%;
+      background: #15202a;
+      color: #ffe45c;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    #chat-corpo {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 85px;
+      bottom: 104px;
+      overflow: hidden;
+    }
+    #chat-fio {
+      padding: 28px 36px 0;
+    }
+    /* Altura fixa por troca: o deslocamento do fio é conhecido sem medir a página. */
+    .troca {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    #troca-a {
+      height: 250px;
+    }
+    #troca-b {
+      height: 290px;
+    }
+    #troca-c {
+      height: 300px;
+    }
+    #troca-d {
+      height: 280px;
+    }
+    .eu {
+      align-self: flex-end;
+      max-width: 680px;
+      padding: 16px 24px;
+      border-radius: 26px 26px 8px 26px;
+      background: #1f5fbf;
+      color: #ffffff;
+      font-size: 26px;
+      line-height: 1.35;
+    }
+    .ia {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .ia-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 820px;
+    }
+    .ferramenta {
+      align-self: flex-start;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: #f3f5f4;
+      border: 1px solid #dce2e0;
+      color: #5b6873;
+      font-size: 19px;
+    }
+    .ferramenta b {
+      color: #15202a;
+      font-weight: 600;
+    }
+    .ferramenta code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 17px;
+    }
+    .ferramenta svg {
+      width: 20px;
+      height: 20px;
+      color: #1b7f4b;
+    }
+    .resposta {
+      font-size: 26px;
+      line-height: 1.42;
+    }
+    .resposta strong {
+      font-weight: 700;
+    }
+    .devedores {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 60px;
+      font-size: 25px;
+    }
+    .devedores span:nth-child(even) {
+      font-weight: 700;
+      text-align: right;
+    }
+    #chat-link {
+      align-self: flex-start;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 26px;
+      border-radius: 18px;
+      background: #1f5fbf;
+      color: #ffffff;
+      font-size: 25px;
+      font-weight: 600;
+    }
+    #chat-link small {
+      font-weight: 400;
+      opacity: 0.8;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 19px;
+    }
+    #chat-compositor {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      bottom: 24px;
+      height: 68px;
+      border-radius: 999px;
+      border: 1px solid #dce2e0;
+      background: #f3f5f4;
+      font-size: 25px;
+    }
+    #chat-compositor .vazio {
+      position: absolute;
+      left: 30px;
+      top: 19px;
+      color: #66737d;
+    }
+    #chat-compositor .digitado {
+      position: absolute;
+      left: 30px;
+      top: 19px;
+      white-space: nowrap;
+      color: #15202a;
+      opacity: 0;
+    }
+    #chat-enviar {
+      position: absolute;
+      right: 10px;
+      top: 9px;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: #15202a;
+      display: grid;
+      place-items: center;
+    }
+    #chat-enviar svg {
+      width: 24px;
+      height: 24px;
+      color: #ffffff;
+    }
+    /* Abertura (cortina escura que sobe) e saída (íris azul que nasce do link do painel). */
+    #chat-cortina {
+      position: absolute;
+      inset: 0;
+      background: #15202a;
+    }
+    #chat-iris {
+      position: absolute;
+      inset: 0;
+      background: #1f5fbf;
+      clip-path: circle(0px at 1200px 790px);
+    }
+    /* Estado inicial escondido no CSS; a linha do tempo revela cada mensagem. */
+    .troca .eu,
+    .troca .avatar-ia,
+    .ferramenta,
+    .resposta,
+    .ferramenta svg,
+    .chat-legenda {
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="chat" data-width="1920" data-height="1080">
+    <p id="chat-eyebrow">No chat <span>· Claude ou ChatGPT + Caderninho</span></p>
+
+    <div class="chat-legenda" id="leg-a">
+      <h2>Fale do <mark>seu jeito</mark>.</h2>
+      <p>A IA entende e anota a venda no Caderninho.</p>
+    </div>
+    <div class="chat-legenda" id="leg-b">
+      <h2>Pagou uma parte? O resto vira <mark>fiado</mark>.</h2>
+      <p>O saldo da cliente já sai atualizado.</p>
+    </div>
+    <div class="chat-legenda" id="leg-c">
+      <h2>Quem está <mark>devendo</mark>?</h2>
+      <p>Quanto e desde quando, do maior para o menor.</p>
+    </div>
+    <div class="chat-legenda" id="leg-d">
+      <h2>Quer ver tudo? Peça o <mark>painel</mark>.</h2>
+      <p>Um link que abre no celular, sem instalar nada.</p>
+    </div>
+
+    <div id="chat-janela">
+      <div id="chat-topo">
+        <div class="avatar-ia">IA</div>
+        Conversa com a IA
+        <span class="conectado"><i></i>Caderninho conectado</span>
+      </div>
+      <div id="chat-corpo">
+        <div id="chat-fio">
+          <div class="troca" id="troca-a">
+            <div class="eu" id="eu-a">a ana levou 3 de morango, fiado</div>
+            <div class="ia">
+              <div class="avatar-ia" id="av-a">IA</div>
+              <div class="ia-col">
+                <div class="ferramenta" id="fer-a">
+                  <b>Caderninho</b><code>registrar_venda</code>
+                  <svg id="ok-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+                </div>
+                <p class="resposta" id="res-a">Anotado! <strong>Ana Paula</strong>: 3 dudu de morango, R$ 7,50, fiado. Ela deve <strong>R$ 7,50</strong> no total.</p>
+              </div>
+            </div>
+          </div>
+          <div class="troca" id="troca-b">
+            <div class="eu" id="eu-b">a bia pegou 2 ninho e 1 maracujá, pagou 3 no pix</div>
+            <div class="ia">
+              <div class="avatar-ia" id="av-b">IA</div>
+              <div class="ia-col">
+                <div class="ferramenta" id="fer-b">
+                  <b>Caderninho</b><code>registrar_venda</code>
+                  <svg id="ok-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+                </div>
+                <p class="resposta" id="res-b">
+                  Pronto! <strong>Bia Souza</strong>: 2 dudu de leite ninho + 1 de maracujá, R$ 8,50. Pagou R$ 3,00 no Pix e <strong>R$ 5,50</strong> ficaram no fiado.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="troca" id="troca-c">
+            <div class="eu" id="eu-c">quem tá devendo?</div>
+            <div class="ia">
+              <div class="avatar-ia" id="av-c">IA</div>
+              <div class="ia-col">
+                <div class="ferramenta" id="fer-c">
+                  <b>Caderninho</b><code>listar_devedores</code>
+                  <svg id="ok-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+                </div>
+                <div class="resposta" id="res-c">
+                  Total no fiado: <strong>R$ 31,00</strong> com 3 clientes.
+                  <div class="devedores">
+                    <span>Josué · desde 01/12</span><span>R$ 18,00</span> <span>Ana Paula · desde 01/12</span><span>R$ 7,50</span>
+                    <span>Bia Souza · desde 01/12</span><span>R$ 5,50</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="troca" id="troca-d">
+            <div class="eu" id="eu-d">me manda o painel</div>
+            <div class="ia">
+              <div class="avatar-ia" id="av-d">IA</div>
+              <div class="ia-col">
+                <div class="ferramenta" id="fer-d">
+                  <b>Caderninho</b><code>link_painel</code>
+                  <svg id="ok-d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg>
+                </div>
+                <div class="resposta" id="res-d">
+                  Aqui está o painel do Dudus da Vila (vale até 31/12):
+                  <!-- O link de verdade é um segredo; no vídeo ele aparece mascarado, como no log (mascararCaminho). -->
+                  <div id="chat-link">Abrir o painel <small>…/painel/IiWO••••••••</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="chat-compositor">
+        <span class="vazio" id="comp-vazio">Escreva uma mensagem…</span>
+        <span class="digitado" id="dig-a">a ana levou 3 de morango, fiado</span>
+        <span class="digitado" id="dig-b">a bia pegou 2 ninho e 1 maracujá, pagou 3 no pix</span>
+        <span class="digitado" id="dig-c">quem tá devendo?</span>
+        <span class="digitado" id="dig-d">me manda o painel</span>
+        <div id="chat-enviar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+        </div>
+      </div>
+    </div>
+
+    <div id="chat-iris"></div>
+    <div id="chat-cortina"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Estado inicial: mensagens e legendas escondidas.
+
+    // Abertura: a cortina escura da abertura sobe e revela o chat.
+    tl.fromTo("#chat-cortina", { yPercent: 0 }, { yPercent: -100, duration: 0.8, ease: "power3.inOut" }, 0);
+    tl.fromTo("#chat-janela", { y: 60 }, { y: 0, duration: 1.0, ease: "expo.out" }, 0.25);
+    tl.fromTo("#chat-eyebrow", { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2 }, 0.7);
+
+    /** Digita no campo, envia e mostra a resposta da IA com a ferramenta do Caderninho que ela chamou. */
+    function troca(k, inicio, digitar) {
+      const enviou = inicio + digitar + 0.25;
+      tl.set("#comp-vazio", { opacity: 0 }, inicio);
+      tl.fromTo(`#dig-${k}`, { opacity: 1, clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: digitar, ease: "none" }, inicio);
+      tl.set(`#dig-${k}`, { opacity: 0 }, enviou);
+      tl.set("#comp-vazio", { opacity: 1 }, enviou);
+      tl.fromTo("#chat-enviar", { scale: 1 }, { scale: 0.86, duration: 0.08, yoyo: true, repeat: 1, ease: "power2.out" }, enviou - 0.1);
+      tl.fromTo(`#eu-${k}`, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }, enviou);
+      tl.fromTo(`#av-${k}`, { opacity: 0 }, { opacity: 1, duration: 0.2 }, enviou + 0.4);
+      tl.fromTo(`#fer-${k}`, { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: 0.35, ease: "expo.out" }, enviou + 0.45);
+      tl.fromTo(`#ok-${k}`, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }, enviou + 1.0);
+      tl.fromTo(`#res-${k}`, { opacity: 0, filter: "blur(6px)", y: 10 }, { opacity: 1, filter: "blur(0px)", y: 0, duration: 0.4, ease: "power3.out" }, enviou + 1.15);
+      return enviou;
+    }
+
+    /** Troca a frase da esquerda: a anterior desfoca e some, a nova entra desfocada e assenta. */
+    function legenda(nova, anterior, t) {
+      if (anterior) tl.to(anterior, { opacity: 0, filter: "blur(8px)", duration: 0.2, ease: "power2.in" }, t - 0.2);
+      tl.fromTo(nova, { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.3, ease: "power3.out" }, t);
+    }
+
+    // Deslocamento do fio = altura acumulada das trocas menos a área visível (664 px), nunca negativo.
+    troca("a", 1.0, 1.3);
+    legenda("#leg-a", null, 1.0);
+    const enviouB = troca("b", 6.2, 1.6);
+    legenda("#leg-b", "#leg-a", enviouB);
+    const enviouC = troca("c", 11.8, 0.7);
+    tl.to("#chat-fio", { y: -176, duration: 0.6, ease: "power2.inOut" }, enviouC);
+    legenda("#leg-c", "#leg-b", enviouC);
+    const enviouD = troca("d", 16.4, 0.8);
+    tl.to("#chat-fio", { y: -456, duration: 0.6, ease: "power2.inOut" }, enviouD);
+    legenda("#leg-d", "#leg-c", enviouD);
+
+    // Toque no link e a íris azul abre a partir dele: o painel nasce desse azul.
+    tl.fromTo("#chat-link", { scale: 1 }, { scale: 0.94, duration: 0.1, yoyo: true, repeat: 1, ease: "power2.out" }, 20.7);
+    tl.fromTo(
+      "#chat-iris",
+      { clipPath: "circle(0px at 1200px 790px)" },
+      { clipPath: "circle(2300px at 1200px 790px)", duration: 0.7, ease: "power3.in" },
+      20.95,
+    );
+    window.__timelines["chat"] = tl;
+  </script>
+</template>
