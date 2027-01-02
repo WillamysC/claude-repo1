@@ -128,6 +128,7 @@ describe("estáticos do painel", () => {
     expect([...p.estaticos.keys()].sort()).toEqual([
       "acesso.js",
       "acoes.js",
+      "ajustes.js",
       "app.js",
       "equipe.js",
       "logomarca.js",

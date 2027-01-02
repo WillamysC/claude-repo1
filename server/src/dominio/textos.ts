@@ -7,6 +7,7 @@ import { dataCurta } from "./datas.js";
 import { brl, type Centavos } from "./dinheiro.js";
 import type { Aberto, ItemCompra, Lancamento } from "./livro.js";
 import type { ResultadoPeriodo } from "./lucro.js";
+import { MODELO_COBRANCA_PADRAO, preencherCobranca } from "./modelo-cobranca.js";
 
 const RODAPE_DESFAZ = '\n_Errou? Mande "desfaz"._';
 
@@ -85,26 +86,32 @@ export function confirmacaoEstorno(cliente: Cliente, l: Lancamento, saldo: Centa
   return `↩️ Desfeito: ${oQue} de ${cliente.nome}.\n${linhaSaldo(cliente.nome, saldo)}`;
 }
 
+export interface DadosCobranca {
+  cliente: Cliente;
+  negocio: string;
+  abertos: Aberto[];
+  saldo: Centavos;
+  pix?: string;
+  /** Texto editado pela dona; sem ele, o padrão. */
+  modelo?: string | null;
+}
+
 /**
  * Mensagem de cobrança que a dona manda pelo WhatsApp dela.
  *
  *   mensagemCobranca({ cliente: ana, negocio: "Dudus da Vila", abertos, saldo: 1500, pix })
  */
-export function mensagemCobranca(opts: { cliente: Cliente; negocio: string; abertos: Aberto[]; saldo: Centavos; pix?: string }): string {
-  const primeiro = opts.cliente.nome.split(/\s+/)[0];
-  const linhas = opts.abertos
+export function mensagemCobranca(opts: DadosCobranca): string {
+  const itens = opts.abertos
     .map((a) => `• ${dataCurta(a.lancamento.ocorreu_em)}: ${descItens(a.lancamento.itens)} (${brl(a.restaCentavos)})`)
     .join("\n");
-  return [
-    `Oi, ${primeiro}! Tudo bem? 😊`,
-    `Passando pra lembrar do que ficou anotado aqui no ${opts.negocio}:`,
-    linhas,
-    `Total em aberto: *${brl(opts.saldo)}*`,
-    opts.pix ? `\nPix copia e cola (já com o valor):\n${opts.pix}` : "",
-    `\nQualquer coisa me chama. Obrigado(a)!`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  return preencherCobranca(opts.modelo ?? MODELO_COBRANCA_PADRAO, {
+    nome: opts.cliente.nome.split(/\s+/)[0]!,
+    negocio: opts.negocio,
+    itens,
+    valor: brl(opts.saldo),
+    pix: opts.pix ? `Pix copia e cola (já com o valor):\n${opts.pix}` : "",
+  });
 }
 
 export interface OpcoesResumoMes {

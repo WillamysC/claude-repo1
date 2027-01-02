@@ -27,10 +27,12 @@ function renderAbas(atual) {
 }
 
 // Nas outras telas o selo só aparece com logomarca: as iniciais soltas ao lado de "Fiado" não dizem nada.
-function cabecalho(titulo, sub, selo = dados.negocio.logomarca ? seloLogomarca() : "") {
+function cabecalho(titulo, sub, extra = "", selo = dados.negocio.logomarca ? seloLogomarca() : "") {
   return `<header class="top"><div class="row grow">${selo}<div class="stack grow" style="gap:2px"><span class="small muted">${esc(sub)}</span><h1>${esc(titulo)}</h1></div></div>
-    <button class="mini" data-act="atualizar" aria-label="Atualizar">Atualizar</button></header>`;
+    <div class="row" style="gap:6px">${extra}<button class="mini" data-act="atualizar" aria-label="Atualizar">Atualizar</button></div></header>`;
 }
+
+const botaoAjustes = (rotulo = "Ajustes") => (dados.voce.configurar ? `<a class="btn mini" href="#ajustes">${rotulo}</a>` : "");
 
 function botaoCobrar(cob, rotulo = "Cobrar", extra = "mini") {
   return cob ? `<a class="btn wa ${extra}" href="${esc(cob.link)}" target="_blank" rel="noopener noreferrer">${ICO_WA}${rotulo}</a>` : "";
@@ -53,8 +55,8 @@ function cartaoMeta(m) {
 function telaInicio() {
   const d = dados,
     m = d.mes;
-  const cobrar = d.fiado.devedores.filter((x) => x.dias >= 7);
-  let h = cabecalho(d.negocio.nome || "Caderninho", dataLonga(d.hoje), seloInicio());
+  const cobrar = d.fiado.devedores.filter((x) => x.dias >= d.negocio.diasCobrar);
+  let h = cabecalho(d.negocio.nome || "Caderninho", dataLonga(d.hoje), botaoAjustes(), seloInicio());
   h += `<section class="stats" aria-label="Resumo">
     <div class="stat fiado"><span class="eyebrow">No fiado</span><b>${brl(d.fiado.total)}</b><span class="small">${d.fiado.devedores.length} cliente${d.fiado.devedores.length === 1 ? "" : "s"}</span></div>
     <div class="stat"><span class="eyebrow">Vendido em ${esc(m.nome)}</span><b>${brl(m.receita)}</b><span class="small muted">${m.vendas} venda${m.vendas === 1 ? "" : "s"}</span></div>
@@ -63,17 +65,17 @@ function telaInicio() {
   if (d.voce.gerirEquipe)
     h += `<a class="card" href="#equipe" style="text-decoration:none;color:inherit"><span class="eyebrow">Equipe</span><b>Quem anota no caderno</b>
       <span class="small muted">Adicione ajudantes, cada uma com o próprio acesso. Lucro e custos continuam só seus.</span></a>`;
-  h += `<section class="secao"><div><h2>Pra cobrar</h2><p class="small muted">fiado com 7 dias ou mais</p></div><div class="lista">${
+  h += `<section class="secao"><div><h2>Pra cobrar</h2><p class="small muted">fiado com ${d.negocio.diasCobrar} dia${d.negocio.diasCobrar === 1 ? "" : "s"} ou mais</p></div><div class="lista">${
     cobrar.length ? cobrar.slice(0, 8).map(itemDevedor).join("") : `<p class="vazio">Ninguém com fiado atrasado. 👌</p>`
   }</div></section>`;
-  if (!d.negocio.temPix && d.voce.papel === "dono")
-    h += `<p class="aviso">A cobrança sai sem Pix. Para incluir, diga no chat sua chave Pix, o nome do recebedor e a cidade.</p>`;
+  if (!d.negocio.temPix && d.voce.configurar)
+    h += `<p class="aviso">A cobrança sai sem Pix. Para incluir, <a href="#ajustes">cadastre sua chave em Ajustes</a>.</p>`;
   h += cartaoMeuAcesso();
   return h;
 }
 
 function itemDevedor(x) {
-  const faixa = x.dias >= 30 ? "perigo" : x.dias >= 7 ? "alerta" : "neutro";
+  const faixa = x.dias >= 30 ? "perigo" : x.dias >= dados.negocio.diasCobrar ? "alerta" : "neutro";
   return `<div class="item"><div class="avatar">${esc(iniciais(x.nome))}</div>
     <a class="grow" href="#cliente/${esc(x.id)}" style="text-decoration:none;color:inherit;min-width:0"><p>${esc(x.nome)}</p>
       <p class="small muted">${x.desde ? `desde ${dataCurta(x.desde)} · ` : ""}<span class="chip ${faixa}">${x.dias} dia${x.dias === 1 ? "" : "s"}</span>${x.limite && x.saldo > x.limite ? ' <span class="chip perigo">acima do limite</span>' : ""}</p></a>
@@ -91,13 +93,8 @@ function telaFiado() {
 }
 
 function listaClientes() {
-  const q = busca.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const l = dados.clientes.filter(
-    (c) =>
-      !q ||
-      c.nome.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q) ||
-      (c.telefone || "").includes(q.replace(/\D/g, "") || "§"),
-  );
+  const q = semAcento(busca);
+  const l = dados.clientes.filter((c) => !q || semAcento(c.nome).includes(q) || (c.telefone || "").includes(q.replace(/\D/g, "") || "§"));
   if (!l.length)
     return `<p class="vazio">${dados.clientes.length ? "Ninguém encontrado." : "Nenhum cliente ainda. As clientes aparecem aqui quando você anota uma venda no chat."}</p>`;
   return l
@@ -200,10 +197,13 @@ function telaLucro() {
     </section>`;
   } else {
     h += `<section class="card"><h2>Quanto você precisa vender pra ter lucro?</h2>
-      <p class="small">São dois números: <b>quanto custa cada produto</b> (no catálogo abaixo) e <b>as contas fixas do mês</b>, que você informa no chat ("luz do freezer 90"). Com eles aparece aqui o ponto de equilíbrio: quanto vender para ficar no zero a zero.</p></section>`;
+      <p class="small">São dois números: <b>quanto custa cada produto</b> (no catálogo abaixo) e <b>as contas fixas do mês</b> (luz, gás, MEI), que você cadastra logo abaixo. Com eles aparece aqui o ponto de equilíbrio: quanto vender para ficar no zero a zero.</p></section>`;
   }
-  if (m.contasFixas.length)
-    h += `<section class="secao"><h2>Contas fixas</h2><div class="lista">${m.contasFixas.map((f) => `<div class="item"><div class="grow"><p>${esc(f.nome)}</p></div><span class="valor">${brl(f.valor)}</span></div>`).join("")}</div></section>`;
+  h += `<section class="secao"><div class="secao-head"><h2>Contas fixas</h2>${botaoAjustes(m.contasFixas.length ? "Editar" : "Cadastrar")}</div><div class="lista">${
+    m.contasFixas
+      .map((f) => `<div class="item"><div class="grow"><p>${esc(f.nome)}</p></div><span class="valor">${brl(f.valor)}</span></div>`)
+      .join("") || `<p class="vazio">Nenhuma conta fixa cadastrada.</p>`
+  }</div></section>`;
   h += secaoProdutos(d.produtos, m.fixos);
   const ex = d.produtos.find((p) => p.custo != null) || { preco: 800, custo: 299 };
   const v = (c) => (c / 100).toFixed(2).replace(".", ",");

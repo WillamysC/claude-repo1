@@ -159,7 +159,14 @@ export async function montarCobranca(c: Conexao, neg: Negocio, cli: Cliente): Pr
   if (s0 <= 0) return null;
   const abertos = await emAberto(c, cli.id);
   const pix = pixDaCobranca(neg, s0);
-  const texto = mensagemCobranca({ cliente: cli, negocio: neg.nome ?? "nosso caderno", abertos, saldo: s0, pix });
+  const texto = mensagemCobranca({
+    cliente: cli,
+    negocio: neg.nome ?? "nosso caderno",
+    abertos,
+    saldo: s0,
+    pix,
+    modelo: neg.modelo_cobranca,
+  });
   return { saldo: s0, abertos, texto, link: linkWhatsApp(cli.telefone, texto), temPix: pix !== undefined };
 }
 

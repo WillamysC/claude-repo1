@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { Banco } from "../db/banco.js";
+import { montarAjustes } from "./escrita/ajustes.js";
 import { montarClientes } from "./escrita/clientes.js";
 import { montarLogomarca } from "./escrita/logomarca.js";
 import { montarProdutos } from "./escrita/produtos.js";
@@ -21,6 +22,7 @@ import type { ComNegocio } from "./comum.js";
  *   POST  /api/painel/<token>/produtos
  *   PATCH /api/painel/<token>/produtos/<id>
  *   DELETE /api/painel/<token>/produtos/<id>
+ *   PATCH /api/painel/<token>/ajustes
  *   PUT, DELETE /api/painel/<token>/logomarca
  *
  *   montarEscrita(app, banco, criarComNegocio(banco, log));
@@ -29,5 +31,6 @@ export function montarEscrita(app: Hono, banco: Banco, comNegocio: ComNegocio): 
   montarVendas(app, banco, comNegocio);
   montarClientes(app, banco, comNegocio);
   montarProdutos(app, banco, comNegocio);
+  montarAjustes(app, banco, comNegocio);
   montarLogomarca(app, banco, comNegocio);
 }

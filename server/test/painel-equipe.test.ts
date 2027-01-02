@@ -59,7 +59,7 @@ describe("painel por papel", () => {
     const doMembro = (await daBia.get()).json;
     expect(Object.keys(doMembro.mes as Json).sort()).toEqual(["nome", "recebido", "receita", "vendas"]);
     expect(doMembro.produtos).toEqual([expect.objectContaining({ nome: "Bolo", custo: null })]);
-    expect(doMembro.voce).toEqual({ papel: "membro", verLucro: false, gerirEquipe: false, mostrarAutor: true });
+    expect(doMembro.voce).toEqual({ papel: "membro", verLucro: false, gerirEquipe: false, configurar: false, mostrarAutor: true });
     const daDonaJson = (await daDona.get()).json;
     expect(daDonaJson.mes).toHaveProperty("pontoEquilibrio");
     expect(daDonaJson.voce).toMatchObject({ papel: "dono", verLucro: true, gerirEquipe: true });
@@ -77,11 +77,12 @@ describe("painel por papel", () => {
       papel: "dono",
       verLucro: true,
       gerirEquipe: true,
+      configurar: true,
       mostrarAutor: true,
     });
     const voce = vocePainel({ negocio: neg, usuarioId: "u", papel: "membro" });
     const resumo = {
-      negocio: { nome: "X", temPix: false, metaLucro: 5000 },
+      negocio: { nome: "X", temPix: false, metaLucro: 5000, diasCobrar: 7 },
       mes: { nome: "dez", receita: 1, vendas: 1, recebido: 1, margem: 0.5 },
       produtos: [{ id: "p", nome: "P", preco: 2, custo: 1 }],
     };

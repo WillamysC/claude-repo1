@@ -866,3 +866,25 @@ select {
   border-radius: 24px;
   font-size: 2.6rem;
 }
+
+/* Ajustes: uma conta fixa por linha (nome, valor, tirar). */
+.conta-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  gap: 8px;
+}
+
+/* Com selo e dois botões, o nome do negócio não cabe ao lado no celular: os botões descem em vez de espremer o nome. */
+.top {
+  flex-wrap: wrap;
+}
+.top > .row.grow {
+  flex: 1 1 auto;
+}
+.top > .row:last-child {
+  margin-left: auto;
+}
+.top h1 {
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}

@@ -1,16 +1,26 @@
 "use strict";
 // Painel do Caderninho. Estado, navegação por #, carregamento e eventos.
-// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, logomarca.js, equipe.js, acesso.js, app.js.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, logomarca.js, equipe.js, acesso.js, ajustes.js, app.js.
 let dados = null,
   extrato = null,
   busca = "";
 
+/** Telas com dados próprios, buscados só quando a pessoa abre. */
+const TELAS_SOB_DEMANDA = {
+  equipe: { pronta: () => equipe, abrir: abrirEquipe },
+  acesso: { pronta: () => meuAcesso, abrir: abrirAcesso },
+  ajustes: { pronta: () => ajustes, abrir: abrirAjustes },
+};
+/** Voltar para o app (ex.: depois de copiar a chave Pix no banco) não pode apagar o que está sendo digitado aqui. */
+const TELAS_COM_FORMULARIO = ["acesso", "ajustes"];
+
 async function render() {
   const { tela: pedida, id } = rota();
-  // Lucro e Equipe só aparecem para quem pode (o servidor também não manda os dados nem aceita as ações).
+  // Lucro, Equipe e Ajustes só aparecem para quem pode (o servidor também não manda os dados nem aceita as ações).
   const bloqueada =
     (pedida === "lucro" && !dados.voce.verLucro) ||
     (pedida === "equipe" && !dados.voce.gerirEquipe) ||
+    (pedida === "ajustes" && !dados.voce.configurar) ||
     (pedida === "acesso" && !dados.temLogin);
   const tela = bloqueada ? "inicio" : pedida;
   renderAbas(tela);
@@ -22,19 +32,13 @@ async function render() {
     lucro: telaLucro,
     equipe: telaEquipe,
     acesso: telaAcesso,
+    ajustes: telaAjustes,
   };
-  if (tela === "equipe" && !equipe) {
-    $("#app").innerHTML = telaEquipe();
+  const sobDemanda = TELAS_SOB_DEMANDA[tela];
+  if (sobDemanda && !sobDemanda.pronta()) {
+    $("#app").innerHTML = telas[tela]();
     try {
-      await abrirEquipe();
-    } catch (e) {
-      return erro(e);
-    }
-  }
-  if (tela === "acesso" && !meuAcesso) {
-    $("#app").innerHTML = telaAcesso();
-    try {
-      await abrirAcesso();
+      await sobDemanda.abrir();
     } catch (e) {
       return erro(e);
     }
@@ -68,6 +72,7 @@ async function carregar() {
     extrato = null;
     equipe = null;
     meuAcesso = null;
+    ajustes = null;
     await render();
   } catch (e) {
     erro(e);
@@ -99,6 +104,6 @@ window.addEventListener("hashchange", () => {
 });
 // Ao voltar para o app (ex.: depois de anotar no chat), busca os dados de novo.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && dados && rota().tela !== "acesso") carregar();
+  if (document.visibilityState === "visible" && dados && !TELAS_COM_FORMULARIO.includes(rota().tela)) carregar();
 });
 carregar();

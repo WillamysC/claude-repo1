@@ -17,15 +17,21 @@ export interface Negocio {
   situacao: SituacaoNegocio;
   /** A dona já pode montar a equipe pelo painel (o admin libera). */
   equipe_liberada: boolean;
+  /** Fiado com esta idade (em dias) entra em "Pra cobrar". */
+  dias_cobrar: number;
+  /** Texto da cobrança editado pela dona; null usa o padrão (modelo-cobranca.ts). */
+  modelo_cobranca: string | null;
 }
 
-/** Campos que a dona pode mudar; undefined = não mexe. */
+/** Campos que a dona pode mudar; undefined = não mexe; null = apaga. */
 export interface AjusteNegocio {
   nome?: string;
-  pixChave?: string;
-  pixNome?: string;
-  pixCidade?: string;
-  metaLucroCentavos?: number;
+  pixChave?: string | null;
+  pixNome?: string | null;
+  pixCidade?: string | null;
+  metaLucroCentavos?: number | null;
+  diasCobrar?: number;
+  modeloCobranca?: string | null;
 }
 
 /**
@@ -80,17 +86,26 @@ export async function garantirNegocio(c: Conexao, waId: string): Promise<{ negoc
   return { negocio: r.rows[0]!, novo: false };
 }
 
+/** Coluna de cada campo ajustável. Só estes nomes entram no SQL. */
+const COLUNA_DO_AJUSTE: Readonly<Record<keyof AjusteNegocio, string>> = {
+  nome: "nome",
+  pixChave: "pix_chave",
+  pixNome: "pix_nome",
+  pixCidade: "pix_cidade",
+  metaLucroCentavos: "meta_lucro_centavos",
+  diasCobrar: "dias_cobrar",
+  modeloCobranca: "modelo_cobranca",
+};
+
 /**
  * Altera só os campos informados e devolve o negócio atualizado.
  *
- *   await ajustarNegocio(banco, neg.id, { pixCidade: "Recife" });
+ *   await ajustarNegocio(banco, neg.id, { pixCidade: "Recife", metaLucroCentavos: null });
  */
 export async function ajustarNegocio(c: Conexao, negocioId: string, a: AjusteNegocio): Promise<Negocio> {
-  const r = await c.query<Negocio>(
-    `update negocio set nome = coalesce($2, nome), pix_chave = coalesce($3, pix_chave), pix_nome = coalesce($4, pix_nome),
-            pix_cidade = coalesce($5, pix_cidade), meta_lucro_centavos = coalesce($6, meta_lucro_centavos)
-      where id = $1 returning *`,
-    [negocioId, a.nome ?? null, a.pixChave ?? null, a.pixNome ?? null, a.pixCidade ?? null, a.metaLucroCentavos ?? null],
-  );
+  const campos = (Object.keys(COLUNA_DO_AJUSTE) as (keyof AjusteNegocio)[]).filter((k) => a[k] !== undefined);
+  // "id = id" deixa o comando válido quando não há nada a mudar.
+  const trocas = ["id = id", ...campos.map((k, i) => `${COLUNA_DO_AJUSTE[k]} = $${i + 2}`)].join(", ");
+  const r = await c.query<Negocio>(`update negocio set ${trocas} where id = $1 returning *`, [negocioId, ...campos.map((k) => a[k])]);
   return r.rows[0]!;
 }
