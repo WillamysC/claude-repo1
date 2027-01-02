@@ -400,4 +400,23 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Logomarca do negócio. Tabela própria, e não coluna em negocio: cada pedido lê o negócio inteiro (select n.*)
+    // e carregaria a imagem junto.
+    nome: "011_logomarca",
+    sql: /* sql */ `
+create table logomarca (
+  negocio_id  uuid primary key references negocio(id) on delete cascade,
+  tipo        text not null check (tipo in ('image/png', 'image/jpeg', 'image/webp')),
+  imagem      bytea not null check (octet_length(imagem) <= 300000),
+  versao      uuid not null default gen_random_uuid()  -- muda a cada troca; vai no endereço da imagem
+);
+alter table logomarca enable row level security;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on logomarca from anon, authenticated;
+  end if;
+end $$;
+`,
+  },
 ];

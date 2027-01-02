@@ -1,6 +1,6 @@
 "use strict";
 // Painel do Caderninho. Estado, navegação por #, carregamento e eventos.
-// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, equipe.js, acesso.js, app.js.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, logomarca.js, equipe.js, acesso.js, app.js.
 let dados = null,
   extrato = null,
   busca = "";
