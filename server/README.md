@@ -64,7 +64,9 @@ O **console do admin** (`/admin/<código>`, fase 6b) lista os negócios com as c
 
 Com a **tela Equipe** liberada (fase 6c), a dona adiciona pessoas pelo painel, cada uma com os próprios links. Quem é da equipe anota e cobra, mas não vê lucro, custos nem configurações, e só desfaz o que ela mesma anotou.
 
-Na tela **Ajustes** do painel (só a dona), ela muda o nome do negócio, o Pix, o prazo para cobrar, as contas fixas, a meta de lucro e o texto da cobrança. O que existe no chat (`configurar_negocio`, `definir_custo_fixo`) continua valendo e grava no mesmo lugar.
+Depois de anotar uma venda no painel, a tela oferece o **comprovante** pronto para enviar pelo WhatsApp (texto e link `wa.me`, como na cobrança). Ele também sai do histórico da cliente, inclusive das vendas anotadas no chat.
+
+Na tela **Ajustes** do painel (só a dona), ela muda o nome do negócio, o Pix, o prazo para cobrar, as contas fixas, a meta de lucro e os textos da cobrança e do comprovante. O que existe no chat (`configurar_negocio`, `definir_custo_fixo`) continua valendo e grava no mesmo lugar.
 
 Com o **login** ligado (fase 6d), a pessoa entra em `/entrar` com um código de 6 números enviado por e-mail (Resend), e o conector é `https://.../mcp`, sem segredo, com OAuth. Quem já usa link cadastra o e-mail em **Meu acesso**, no painel; lá também se veem e desligam os aplicativos conectados.
 

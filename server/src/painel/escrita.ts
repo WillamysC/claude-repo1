@@ -14,6 +14,7 @@ import type { ComNegocio } from "./comum.js";
  *   400 { erro }                pedido mal formado
  *
  *   POST  /api/painel/<token>/vendas
+ *   GET   /api/painel/<token>/vendas/<id>/comprovante
  *   POST  /api/painel/<token>/pagamentos
  *   POST  /api/painel/<token>/desfazer
  *   POST  /api/painel/<token>/clientes

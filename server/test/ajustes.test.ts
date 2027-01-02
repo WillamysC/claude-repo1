@@ -4,7 +4,13 @@ import { criarApp } from "../src/app.js";
 import { cpfValido, normalizarChavePix } from "../src/dominio/chave-pix.js";
 import { criarCliente } from "../src/dominio/clientes.js";
 import { adicionarMembro, criarUsuario, donoPrincipal } from "../src/dominio/equipe.js";
-import { camposDesconhecidos, MODELO_COBRANCA_PADRAO, modeloParaGravar, preencherCobranca } from "../src/dominio/modelo-cobranca.js";
+import {
+  camposDesconhecidos,
+  MODELO_COBRANCA,
+  MODELO_COMPROVANTE,
+  modeloParaGravar,
+  preencherModelo,
+} from "../src/dominio/modelos-mensagem.js";
 import { ajustarNegocio, criarNegocio } from "../src/dominio/negocio.js";
 import { mensagemCobranca } from "../src/dominio/textos.js";
 import { ajusteDoPedido, contaRepetida, type AjustesPainel } from "../src/painel/escrita/ajustes.js";
@@ -77,16 +83,13 @@ describe("texto da cobrança", () => {
   it("texto da dona; nome com cifrão ou chaves sai como foi escrito", () => {
     expect(mensagemCobranca({ ...base, modelo: "{nome}, são {valor}" })).toBe("Ana, são R$ 7,50");
     const valores = { nome: "$& {pix}", negocio: "", itens: "", valor: "", pix: "P" };
-    expect(preencherCobranca("Oi, {nome}!", valores)).toBe("Oi, $& {pix}!");
+    expect(preencherModelo(MODELO_COBRANCA, "Oi, {nome}!", valores)).toBe("Oi, $& {pix}!");
   });
 
   it("campo desconhecido é achado; padrão ou vazio grava null", () => {
-    expect(camposDesconhecidos("{nome} {nmoe} {}")).toEqual(["{nmoe}", "{}"]);
-    expect([modeloParaGravar(MODELO_COBRANCA_PADRAO.replace(/\n/g, "\r\n")), modeloParaGravar("  "), modeloParaGravar(" Oi ")]).toEqual([
-      null,
-      null,
-      "Oi",
-    ]);
+    expect(camposDesconhecidos("{nome} {nmoe} {}", MODELO_COBRANCA)).toEqual(["{nmoe}", "{}"]);
+    const gravar = (t: string) => modeloParaGravar(t, MODELO_COBRANCA);
+    expect([gravar(MODELO_COBRANCA.padrao.replace(/\n/g, "\r\n")), gravar("  "), gravar(" Oi ")]).toEqual([null, null, "Oi"]);
   });
 });
 
@@ -101,8 +104,10 @@ describe("tela Ajustes", () => {
       faltasDoPix: ["chave Pix", "nome do recebedor do Pix", "cidade do Pix"],
       diasCobrar: 7,
       metaLucro: null,
-      modeloCobranca: MODELO_COBRANCA_PADRAO,
-      modeloPadrao: MODELO_COBRANCA_PADRAO,
+      modeloCobranca: MODELO_COBRANCA.padrao,
+      modeloPadrao: MODELO_COBRANCA.padrao,
+      modeloComprovante: MODELO_COMPROVANTE.padrao,
+      modeloComprovantePadrao: MODELO_COMPROVANTE.padrao,
       contasFixas: [],
     });
   });
@@ -147,6 +152,7 @@ describe("tela Ajustes", () => {
     const ruins = [
       { contasFixas, pixChave: "abc" },
       { contasFixas, modeloCobranca: "Oi {fulana}" },
+      { contasFixas, modeloComprovante: "Oi {pix}" }, // {pix} só existe na cobrança
       { contasFixas: [...contasFixas, { nome: " LUZ", valorCentavos: 1 }] },
       { contasFixas, diasCobrar: 0 },
       { contasFixas, nome: " " },

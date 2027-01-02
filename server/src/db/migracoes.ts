@@ -408,4 +408,11 @@ alter table negocio add column dias_cobrar int not null default 7 check (dias_co
 alter table negocio add column modelo_cobranca text check (char_length(modelo_cobranca) <= 1000);
 `,
   },
+  {
+    // Comprovante da venda pelo WhatsApp: texto editado na tela Ajustes; null usa o padrão.
+    nome: "012_modelo_comprovante",
+    sql: /* sql */ `
+alter table negocio add column modelo_comprovante text check (char_length(modelo_comprovante) <= 1000);
+`,
+  },
 ];

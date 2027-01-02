@@ -19,8 +19,10 @@ export interface Negocio {
   equipe_liberada: boolean;
   /** Fiado com esta idade (em dias) entra em "Pra cobrar". */
   dias_cobrar: number;
-  /** Texto da cobrança editado pela dona; null usa o padrão (modelo-cobranca.ts). */
+  /** Texto da cobrança editado pela dona; null usa o padrão (modelos-mensagem.ts). */
   modelo_cobranca: string | null;
+  /** Texto do comprovante da venda; null usa o padrão. */
+  modelo_comprovante: string | null;
 }
 
 /** Campos que a dona pode mudar; undefined = não mexe; null = apaga. */
@@ -32,6 +34,7 @@ export interface AjusteNegocio {
   metaLucroCentavos?: number | null;
   diasCobrar?: number;
   modeloCobranca?: string | null;
+  modeloComprovante?: string | null;
 }
 
 /**
@@ -95,6 +98,7 @@ const COLUNA_DO_AJUSTE: Readonly<Record<keyof AjusteNegocio, string>> = {
   metaLucroCentavos: "meta_lucro_centavos",
   diasCobrar: "dias_cobrar",
   modeloCobranca: "modelo_cobranca",
+  modeloComprovante: "modelo_comprovante",
 };
 
 /**

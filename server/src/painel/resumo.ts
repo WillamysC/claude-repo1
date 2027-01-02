@@ -75,6 +75,7 @@ export interface AbertoPainel {
 }
 
 export interface HistoricoPainel {
+  id: string;
   data: string;
   tipo: Lancamento["tipo"];
   total: Centavos | null;
@@ -218,6 +219,7 @@ const abertoDoPainel = (a: Aberto): AbertoPainel => ({
  */
 export function historicoDoPainel(l: Lancamento, nomes: ReadonlyMap<string, string> = new Map()): HistoricoPainel {
   return {
+    id: l.id,
     data: l.ocorreu_em,
     tipo: l.tipo,
     total: l.total_centavos,

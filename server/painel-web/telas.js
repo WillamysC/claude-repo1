@@ -139,7 +139,7 @@ function telaCliente() {
         l.tipo === "pagamento"
           ? `<span class="valor" style="color:var(--ok)">− ${brl(l.valor)}</span>`
           : `<span class="valor">${brl(l.total ?? l.valor)}</span>`;
-      return `<div class="item" style="align-items:flex-start"><span class="marca ${tipo}"></span><div class="grow"><p>${esc(desc)}</p><p class="small muted">${dataLonga(l.data)}${sub ? " · " + sub : ""}${dados.voce.mostrarAutor && l.autor ? ` · por ${esc(l.autor)}` : ""}</p></div>${val}</div>`;
+      return `<div class="item" style="align-items:flex-start"><span class="marca ${tipo}"></span><div class="grow"><p>${esc(desc)}</p><p class="small muted">${dataLonga(l.data)}${sub ? " · " + sub : ""}${dados.voce.mostrarAutor && l.autor ? ` · por ${esc(l.autor)}` : ""}</p></div>${l.tipo === "compra" ? `<div class="stack" style="gap:6px;align-items:flex-end">${val}<button type="button" class="mini" data-act="comprovante" data-id="${esc(l.id)}">Comprovante</button></div>` : val}</div>`;
     })
     .join("");
   return `<header class="top"><a class="link" href="#clientes">‹ Clientes</a><div class="row" style="gap:6px"><button class="mini" data-act="editar-cliente">Editar</button><button class="mini" data-act="atualizar">Atualizar</button></div></header>

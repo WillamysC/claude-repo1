@@ -163,7 +163,7 @@ async function salvarVenda(confirmarRepeticao = false) {
   botao.disabled = true;
   try {
     const r = await enviar("POST", "/vendas", corpo);
-    if (r.ok) return gravou(r.mensagem + (r.passouLimite ? "\n⚠️ Passou do limite de fiado." : ""));
+    if (r.ok) return vendaAnotada(r);
     if (r.motivo === "repetida") {
       $("#vd-aviso").innerHTML =
         `<p class="aviso">${esc(r.erro)} É outra venda?</p><button type="button" class="prim" data-act="venda-repetida">Sim, anotar de novo</button>`;

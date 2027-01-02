@@ -232,6 +232,19 @@ export async function lancamentosValidos(c: Conexao, clienteId: string): Promise
 }
 
 /**
+ * Uma venda válida do negócio (null se não existe, foi desfeita ou é de outro negócio). O id precisa ser um uuid.
+ *
+ *   const venda = await vendaPorId(banco, neg.id, id);
+ */
+export async function vendaPorId(c: Conexao, negocioId: string, id: string): Promise<Lancamento | null> {
+  const r = await c.query<Lancamento>(
+    `select ${COLUNAS_LANCAMENTO} from lancamento l where id = $1 and negocio_id = $2 and tipo = 'compra' and ${NAO_ESTORNADO}`,
+    [id, negocioId],
+  );
+  return r.rows[0] ?? null;
+}
+
+/**
  * O que está em aberto, abatendo os pagamentos das compras mais antigas primeiro (como no caderno).
  *
  *   abrirFIFO([compra2800, compra2200, pagamento3050]) // [{ compra2200, restaCentavos: 1950 }]

@@ -1,5 +1,5 @@
 "use strict";
-// Painel do Caderninho. Tela Ajustes (só a dona): nome, Pix, prazo de cobrança, contas fixas, meta e texto da cobrança.
+// Painel do Caderninho. Tela Ajustes (só a dona): nome, Pix, prazo de cobrança, contas fixas, meta e textos do WhatsApp.
 // Cada cartão salva sozinho e só ele é redesenhado, para não perder o que foi digitado nos outros.
 // As regras ficam no servidor (/api/painel/<token>/ajustes).
 // Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, equipe.js, acesso.js, ajustes.js, app.js.
@@ -42,19 +42,41 @@ function cartaoContas() {
     ${rodapeAjuste("Salvar contas")}</form>`;
 }
 
-function cartaoMensagem() {
-  return `<form class="card" id="aj-mensagem"><div><h2>Mensagem de cobrança</h2>
-    <p class="small muted">Os campos entre chaves são preenchidos sozinhos: <code>{nome}</code> <code>{negocio}</code> <code>{itens}</code> <code>{valor}</code> <code>{pix}</code>.</p></div>
-    <textarea id="aj-modelo" rows="10" maxlength="1000" aria-label="Mensagem de cobrança">${esc(ajustes.modeloCobranca)}</textarea>
+function cartaoMensagem(id, titulo, campos, texto, padrao) {
+  return `<form class="card" id="${id}"><div><h2>${titulo}</h2>
+    <p class="small muted">Os campos entre chaves são preenchidos sozinhos: ${campos.map((c) => `<code>{${c}}</code>`).join(" ")}.</p></div>
+    <textarea name="texto" rows="9" maxlength="1000" data-padrao="${esc(padrao)}" aria-label="${titulo}">${esc(texto)}</textarea>
     ${rodapeAjuste("Salvar mensagem", '<button type="button" data-act="aj-padrao">Voltar ao padrão</button>')}</form>`;
 }
 
-const CARTOES_AJUSTES = { "aj-negocio": cartaoNegocio, "aj-contas": cartaoContas, "aj-mensagem": cartaoMensagem };
+const cartaoCobranca = () =>
+  cartaoMensagem(
+    "aj-cobranca",
+    "Mensagem de cobrança",
+    ["nome", "negocio", "itens", "valor", "pix"],
+    ajustes.modeloCobranca,
+    ajustes.modeloPadrao,
+  );
+const cartaoComprovante = () =>
+  cartaoMensagem(
+    "aj-comprovante",
+    "Comprovante da venda",
+    ["nome", "negocio", "data", "itens", "total", "situacao"],
+    ajustes.modeloComprovante,
+    ajustes.modeloComprovantePadrao,
+  );
+
+const CARTOES_AJUSTES = {
+  "aj-negocio": cartaoNegocio,
+  "aj-contas": cartaoContas,
+  "aj-cobranca": cartaoCobranca,
+  "aj-comprovante": cartaoComprovante,
+};
 
 function telaAjustes() {
   if (!ajustes) return `<p class="carregando" id="carregando">Abrindo os ajustes…</p>`;
   return (
-    cabecalho("Ajustes", "seu negócio, contas e mensagem") +
+    cabecalho("Ajustes", "seu negócio, contas e mensagens") +
     Object.values(CARTOES_AJUSTES)
       .map((cartao) => cartao())
       .join("") +
@@ -91,7 +113,8 @@ function pedidoContas() {
 const PEDIDOS_AJUSTES = {
   "aj-negocio": pedidoNegocio,
   "aj-contas": pedidoContas,
-  "aj-mensagem": () => ({ modeloCobranca: $("#aj-modelo").value }),
+  "aj-cobranca": () => ({ modeloCobranca: $("#aj-cobranca textarea").value }),
+  "aj-comprovante": () => ({ modeloComprovante: $("#aj-comprovante textarea").value }),
 };
 
 async function salvarAjuste(form) {
@@ -138,5 +161,8 @@ document.addEventListener("click", (ev) => {
     el.closest(".conta-linha").remove();
     somarContas();
   }
-  if (el?.dataset.act === "aj-padrao") $("#aj-modelo").value = ajustes.modeloPadrao;
+  if (el?.dataset.act === "aj-padrao") {
+    const campo = el.closest("form").querySelector("textarea");
+    campo.value = campo.dataset.padrao;
+  }
 });

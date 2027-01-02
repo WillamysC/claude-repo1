@@ -815,3 +815,9 @@ select {
   grid-template-columns: minmax(0, 1fr) 96px auto;
   gap: 8px;
 }
+
+/* Confirmação com mais de uma linha (venda e saldo). */
+.quebra {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

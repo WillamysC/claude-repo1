@@ -3,10 +3,12 @@ import { z } from "zod";
 import { transacao, type Banco, type Conexao } from "../../db/banco.js";
 import { listarProdutos, type Produto } from "../../dominio/catalogo.js";
 import { clientePorId, criarCliente, nomeJaExiste, type Cliente } from "../../dominio/clientes.js";
-import type { ItemCompra } from "../../dominio/livro.js";
+import { saldo, vendaPorId, type ItemCompra } from "../../dominio/livro.js";
 import { pode } from "../../dominio/permissoes.js";
 import { anotarPagamento, anotarVenda, dataDaOperacao, desfazerUltimo, Recusou, type VendaAnotada } from "../../dominio/operacoes.js";
+import { montarComprovante } from "../../dominio/relatorios.js";
 import { confirmacaoCompra, confirmacaoEstorno, confirmacaoPagamento, semRodape } from "../../dominio/textos.js";
+import { ehUuid } from "../../dominio/uuid.js";
 import type { ComNegocio, RotaComNegocio } from "../comum.js";
 import {
   Centavos,
@@ -109,12 +111,13 @@ async function venderNaTransacao(
 }
 
 /**
- * POST vendas, pagamentos e desfazer.
+ * POST vendas, pagamentos e desfazer; GET vendas/<id>/comprovante (para mandar depois, pelo histórico).
  *
  *   montarVendas(app, banco, comNegocio);
  */
 export function montarVendas(app: Hono, banco: Banco, comNegocio: ComNegocio): void {
   app.post("/api/painel/:token/vendas", comNegocio(rotaVenda(banco)));
+  app.get("/api/painel/:token/vendas/:id/comprovante", comNegocio(rotaComprovante(banco)));
   app.post("/api/painel/:token/pagamentos", comNegocio(rotaPagamento(banco)));
   app.post(
     "/api/painel/:token/desfazer",
@@ -138,14 +141,24 @@ function rotaVenda(banco: Banco): RotaComNegocio {
     try {
       const { cli, r } = await transacao(banco, (t) => venderNaTransacao(t, neg.id, v, d.data, sessao.usuarioId));
       const mensagem = semRodape(confirmacaoCompra(cli, r.lancamento, r.saldo));
-      return c.json(
-        { mensagem, clienteId: cli.id, saldo: r.saldo, passouLimite: r.passouLimite, clienteNova: Boolean(v.clienteNovo) },
-        201,
-      );
+      const { saldo: saldoNovo, passouLimite } = r;
+      const comprovante = montarComprovante(neg, cli, r.lancamento, saldoNovo);
+      const sobreCliente = { clienteId: cli.id, clienteNova: Boolean(v.clienteNovo), temTelefone: cli.telefone !== null };
+      return c.json({ mensagem, ...sobreCliente, saldo: saldoNovo, passouLimite, comprovante }, 201);
     } catch (e) {
       if (e instanceof Recusou) return responderRecusa(c, e.recusa);
       throw e;
     }
+  };
+}
+
+function rotaComprovante(banco: Banco): RotaComNegocio {
+  return async (c, neg) => {
+    const id = c.req.param("id") ?? "";
+    const venda = ehUuid(id) ? await vendaPorId(banco, neg.id, id) : null;
+    const cli = venda && (await clientePorId(banco, neg.id, venda.cliente_id, true));
+    if (!venda || !cli) return c.json({ erro: "Venda não encontrada. Ela pode ter sido desfeita." }, 404);
+    return c.json(montarComprovante(neg, cli, venda, await saldo(banco, cli.id)));
   };
 }
 

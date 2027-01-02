@@ -7,11 +7,11 @@ import type { Cliente } from "./clientes.js";
 import { custosFixosVigentes, somaFixos, type CustoFixo } from "./custos-fixos.js";
 import { hojeEm, MESES } from "./datas.js";
 import type { Centavos } from "./dinheiro.js";
-import { emAberto, itensVendidos, NAO_ESTORNADO, saldo, type Aberto } from "./livro.js";
+import { emAberto, itensVendidos, NAO_ESTORNADO, saldo, type Aberto, type Lancamento } from "./livro.js";
 import { resultadoPeriodo, type ResultadoPeriodo } from "./lucro.js";
 import { temPix, type Negocio } from "./negocio.js";
 import { pixCopiaECola } from "./pix.js";
-import { mensagemCobranca } from "./textos.js";
+import { mensagemCobranca, mensagemComprovante } from "./textos.js";
 
 /**
  * Link que abre o WhatsApp com o texto pronto; sem telefone, a pessoa escolhe o contato.
@@ -141,6 +141,8 @@ async function somasDoMes(c: Conexao, negocioId: string, lim: LimitesMes): Promi
   return r.rows[0]!;
 }
 
+const nomeNasMensagens = (neg: Negocio): string => neg.nome ?? "nosso caderno";
+
 export interface Cobranca {
   saldo: Centavos;
   abertos: Aberto[];
@@ -161,7 +163,7 @@ export async function montarCobranca(c: Conexao, neg: Negocio, cli: Cliente): Pr
   const pix = pixDaCobranca(neg, s0);
   const texto = mensagemCobranca({
     cliente: cli,
-    negocio: neg.nome ?? "nosso caderno",
+    negocio: nomeNasMensagens(neg),
     abertos,
     saldo: s0,
     pix,
@@ -173,4 +175,20 @@ export async function montarCobranca(c: Conexao, neg: Negocio, cli: Cliente): Pr
 function pixDaCobranca(neg: Negocio, valorCentavos: Centavos): string | undefined {
   if (!temPix(neg)) return undefined;
   return pixCopiaECola({ chave: neg.pix_chave!, nome: neg.pix_nome!, cidade: neg.pix_cidade!, valorCentavos });
+}
+
+export interface Comprovante {
+  texto: string;
+  link: string;
+}
+
+/**
+ * Comprovante da venda pronto para abrir no WhatsApp.
+ *
+ *   montarComprovante(neg, ana, venda, 750).link // "https://wa.me/5581999991234?text=Oi%2C%20Ana..."
+ */
+export function montarComprovante(neg: Negocio, cliente: Cliente, venda: Lancamento, saldoAtual: Centavos): Comprovante {
+  const negocio = nomeNasMensagens(neg);
+  const texto = mensagemComprovante({ cliente, negocio, venda, saldo: saldoAtual, modelo: neg.modelo_comprovante });
+  return { texto, link: linkWhatsApp(cliente.telefone, texto) };
 }
