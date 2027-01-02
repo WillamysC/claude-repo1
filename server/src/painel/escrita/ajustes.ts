@@ -7,6 +7,7 @@ import { hojeEm } from "../../dominio/datas.js";
 import type { Centavos as ValorCentavos } from "../../dominio/dinheiro.js";
 import { camposDesconhecidos, CAMPOS_COBRANCA, MODELO_COBRANCA_PADRAO, modeloParaGravar } from "../../dominio/modelo-cobranca.js";
 import { ajustarNegocio, faltasDoPix, type AjusteNegocio, type Negocio } from "../../dominio/negocio.js";
+import { RAMOS, type Ramo } from "../../dominio/ramo.js";
 import { normalizar } from "../../dominio/resolucao.js";
 import { exigir, type ComNegocio, type RotaComNegocio } from "../comum.js";
 import { Centavos, lerCorpoJson, Nome, type Lido } from "./validacao.js";
@@ -22,6 +23,7 @@ const ContaFixa = z.object({ nome: z.string().trim().min(1).max(60), valorCentav
 
 const Ajustes = z.object({
   nome: Nome.optional(),
+  ramo: z.enum(RAMOS).optional(),
   pixChave: z.string().trim().max(77).optional(),
   pixNome: z.string().trim().max(60).optional(),
   pixCidade: z.string().trim().max(40).optional(),
@@ -34,6 +36,7 @@ type Ajustes = z.infer<typeof Ajustes>;
 
 export interface AjustesPainel {
   nome: string | null;
+  ramo: Ramo;
   pixChave: string | null;
   pixNome: string | null;
   pixCidade: string | null;
@@ -62,6 +65,7 @@ async function ajustesDoPainel(c: Conexao, neg: Negocio): Promise<AjustesPainel>
   const fixos = await custosFixosVigentes(c, neg.id, hojeEm(neg.fuso));
   return {
     nome: neg.nome,
+    ramo: neg.ramo,
     pixChave: neg.pix_chave,
     pixNome: neg.pix_nome,
     pixCidade: neg.pix_cidade,
@@ -99,6 +103,7 @@ export function ajusteDoPedido(a: Ajustes, neg: Pick<Negocio, "pix_chave">): Lid
   if (!chave.ok) return chave;
   const valor: AjusteNegocio = {
     nome: a.nome,
+    ramo: a.ramo,
     pixChave: chave.valor,
     pixNome: vazioApaga(a.pixNome),
     pixCidade: vazioApaga(a.pixCidade),

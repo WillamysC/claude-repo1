@@ -31,6 +31,7 @@ type ItemVenda = z.infer<typeof ItemVenda>;
 const Venda = z.object({
   clienteId: Uuid.optional(),
   clienteNovo: z.object({ nome: Nome, telefone: Telefone.optional() }).optional(),
+  semCliente: z.literal(true).optional(), // venda paga na hora, sem dizer quem levou
   itens: z.array(ItemVenda).min(1).max(30),
   totalCombinadoCentavos: Centavos.optional(),
   pagoCentavos: Centavos.optional(),
@@ -73,8 +74,9 @@ export function itemDaVenda(it: ItemVenda, catalogo: Map<string, Produto>): Item
   };
 }
 
-/** A cliente escolhida, ou a nova (cadastrada aqui, dentro da transação da venda). */
-async function clienteDaVenda(t: Conexao, negocioId: string, v: Venda): Promise<Cliente> {
+/** A cliente escolhida, a nova (cadastrada aqui, dentro da transação da venda) ou null na venda sem cliente. */
+async function clienteDaVenda(t: Conexao, negocioId: string, v: Venda): Promise<Cliente | null> {
+  if (v.semCliente) return null;
   if (v.clienteId) return (await clientePorId(t, negocioId, v.clienteId)) ?? recusar("Cliente não encontrada.");
   const novo = v.clienteNovo!;
   if (await nomeJaExiste(t, negocioId, novo.nome)) return recusar(`Já existe cliente chamada "${novo.nome}". Escolha da lista.`);
@@ -89,7 +91,7 @@ async function venderNaTransacao(
   v: Venda,
   data: string,
   autorId: string,
-): Promise<{ cli: Cliente; r: VendaAnotada }> {
+): Promise<{ cli: Cliente | null; r: VendaAnotada }> {
   const cli = await clienteDaVenda(t, negocioId, v);
   const catalogo = new Map((await listarProdutos(t, negocioId)).map((p) => [p.id, p]));
   const itens = v.itens.map((it) => itemDaVenda(it, catalogo));
@@ -122,7 +124,7 @@ export function montarVendas(app: Hono, banco: Banco, comNegocio: ComNegocio): v
       const quem = { autorId: sessao.usuarioId, podeDesfazerDosOutros: pode(sessao.papel, "desfazer_dos_outros") };
       const r = await transacao(banco, (t) => desfazerUltimo(t, neg.id, "painel", quem));
       if (!r.ok) return responderRecusa(c, r);
-      return c.json({ mensagem: confirmacaoEstorno(r.cliente, r.estornado, r.saldo), clienteId: r.cliente.id, saldo: r.saldo });
+      return c.json({ mensagem: confirmacaoEstorno(r.cliente, r.estornado, r.saldo), clienteId: r.cliente?.id ?? null, saldo: r.saldo });
     }),
   );
 }
@@ -132,14 +134,15 @@ function rotaVenda(banco: Banco): RotaComNegocio {
     const b = await lerCorpoJson(c, Venda);
     if (!b.ok) return c.json({ erro: b.erro }, 400);
     const v = b.valor;
-    if (!v.clienteId === !v.clienteNovo) return c.json({ erro: "Escolha a cliente ou cadastre uma nova." }, 400);
+    if ([v.clienteId, v.clienteNovo, v.semCliente].filter(Boolean).length !== 1)
+      return c.json({ erro: "Escolha a cliente, cadastre uma nova ou marque a venda sem cliente." }, 400);
     const d = dataDaOperacao(neg.fuso, v.data);
     if (!d.ok) return responderRecusa(c, d);
     try {
       const { cli, r } = await transacao(banco, (t) => venderNaTransacao(t, neg.id, v, d.data, sessao.usuarioId));
       const mensagem = semRodape(confirmacaoCompra(cli, r.lancamento, r.saldo));
       return c.json(
-        { mensagem, clienteId: cli.id, saldo: r.saldo, passouLimite: r.passouLimite, clienteNova: Boolean(v.clienteNovo) },
+        { mensagem, clienteId: cli?.id ?? null, saldo: r.saldo, passouLimite: r.passouLimite, clienteNova: Boolean(v.clienteNovo) },
         201,
       );
     } catch (e) {

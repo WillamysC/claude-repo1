@@ -427,4 +427,15 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Ramo do negócio (palavras da tela e do chat) e venda sem cliente: só a paga na hora, que não mexe em saldo nenhum.
+    // O número 013 é do comprovante (PR #16), que foi escrito antes e não depende desta.
+    nome: "014_ramo_e_venda_sem_cliente",
+    sql: /* sql */ `
+alter table negocio add column ramo text not null default 'produtos' check (ramo in ('produtos', 'servicos'));
+alter table lancamento alter column cliente_id drop not null;
+alter table lancamento add constraint lancamento_sem_cliente_pago
+  check (cliente_id is not null or (tipo in ('compra', 'estorno') and valor_centavos = 0));
+`,
+  },
 ];

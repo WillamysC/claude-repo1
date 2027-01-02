@@ -3,6 +3,7 @@ import { criarAcesso } from "../../acesso.js";
 import { brl } from "../../dominio/dinheiro.js";
 import { emailDaPessoa } from "../../dominio/identidade.js";
 import { ajustarNegocio, faltasDoPix, type Negocio } from "../../dominio/negocio.js";
+import { RAMOS, vocabularioDo } from "../../dominio/ramo.js";
 import { centavosOpcionais, type Contexto, Reais, type Resposta, responderTexto } from "./comum.js";
 
 const VALIDADE_PAINEL_DIAS = 30;
@@ -10,13 +11,13 @@ const VALIDADE_PAINEL_DIAS = 30;
 /**
  * Ficha do negócio, com o que falta para a cobrança sair com Pix.
  *
- *   textoNegocio(neg) // "Negócio: Dudus da Vila\nPix: ... · ... · ...\nMeta de lucro: —"
+ *   textoNegocio(neg) // "Negócio: Dudus da Vila\nRamo: produtos\nPix: ... · ... · ...\nMeta de lucro: —"
  */
 export function textoNegocio(neg: Negocio): string {
   const faltas = faltasDoPix(neg);
   const meta = neg.meta_lucro_centavos ? brl(neg.meta_lucro_centavos) + " por mês" : "—";
   return (
-    `Negócio: ${neg.nome ?? "(sem nome)"}\nPix: ${neg.pix_chave ?? "—"} · ${neg.pix_nome ?? "—"} · ${neg.pix_cidade ?? "—"}\nMeta de lucro: ${meta}` +
+    `Negócio: ${neg.nome ?? "(sem nome)"}\nRamo: ${vocabularioDo(neg.ramo).rotulo}\nPix: ${neg.pix_chave ?? "—"} · ${neg.pix_nome ?? "—"} · ${neg.pix_cidade ?? "—"}\nMeta de lucro: ${meta}` +
     (faltas.length ? `\nFalta para a cobrança sair com Pix: ${faltas.join(", ")}.` : "")
   );
 }
@@ -42,6 +43,7 @@ const EntradaConfigurarNegocio = {
   pix_chave: z.string().min(1).max(77).optional().describe("CPF, CNPJ, celular (+55...), e-mail ou chave aleatória"),
   pix_nome: z.string().min(1).max(60).optional().describe("Nome de quem recebe, como aparece no banco"),
   pix_cidade: z.string().min(1).max(40).optional(),
+  ramo: z.enum(RAMOS).optional().describe("produtos = vende coisas; servicos = atende (manicure, conserto, diária). Só muda as palavras"),
   meta_lucro_mensal: Reais.optional().describe("Quanto quer lucrar por mês, em reais"),
 };
 
@@ -51,13 +53,14 @@ function registrarConfigurarNegocio({ s, banco, neg }: Contexto): void {
     {
       title: "Configurar o negócio",
       description:
-        "Mostra ou altera os dados do negócio: nome que vai nas mensagens, chave Pix (com nome e cidade do recebedor) e meta de lucro mensal. Chame sem argumentos para ver como está.",
+        "Mostra ou altera os dados do negócio: nome que vai nas mensagens, ramo (produtos ou serviços), chave Pix (com nome e cidade do recebedor) e meta de lucro mensal. Chame sem argumentos para ver como está.",
       inputSchema: EntradaConfigurarNegocio,
       annotations: { idempotentHint: true },
     },
     async (a): Promise<Resposta> => {
       const ajuste = {
         nome: a.nome,
+        ramo: a.ramo,
         pixChave: a.pix_chave,
         pixNome: a.pix_nome,
         pixCidade: a.pix_cidade,

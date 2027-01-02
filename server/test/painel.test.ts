@@ -82,7 +82,7 @@ describe("painel", () => {
     const r = await app.request(`/api/painel/${token}`);
     expect(r.status).toBe(200);
     const d = (await r.json()) as ResumoPainel;
-    expect(d.negocio).toEqual({ nome: "Sial Gourmet", temPix: true, metaLucro: null, diasCobrar: 7, logomarca: null });
+    expect(d.negocio).toEqual({ nome: "Sial Gourmet", ramo: "produtos", temPix: true, metaLucro: null, diasCobrar: 7, logomarca: null });
     expect(d.hoje).toBe(hojeEm("America/Recife"));
     // vendas: 16,00 (Ana) + 10,00 (Bia); recebido: 4,00 na hora + 5,00 de pagamento
     expect(d.mes).toMatchObject({ receita: 2600, vendas: 2, recebido: 900, noFiado: 2200, fixos: 6000 });

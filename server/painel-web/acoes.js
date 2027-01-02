@@ -62,7 +62,7 @@ function folhaVenda(clienteId) {
   abrirFolha(
     "Nova venda",
     `<form id="f-venda" class="stack" style="gap:14px">
-    <label class="campo">Cliente<select id="vd-cli">${clienteId ? "" : '<option value="">Escolha…</option>'}${opcoesClientes(clienteId)}<option value="__nova">+ Cliente nova</option></select></label>
+    <label class="campo">Cliente<select id="vd-cli">${clienteId ? "" : '<option value="">Escolha…</option>'}${opcoesClientes(clienteId)}<option value="__nova">+ Cliente nova</option><option value="__sem">Sem cliente (pagou na hora)</option></select></label>
     <div class="duas" id="vd-nova" hidden><label class="campo">Nome<input id="vd-nome" autocomplete="off"></label><label class="campo">WhatsApp<input id="vd-fone" inputmode="tel" placeholder="(81) 99999-9999"></label></div>
     <div class="stack" style="gap:6px"><span class="eyebrow">Toque para adicionar</span><div class="chips">${dados.produtos
       .map(
@@ -73,7 +73,7 @@ function folhaVenda(clienteId) {
     <div class="carrinho" id="vd-carrinho"></div>
     <div class="total-venda"><span>Total</span><span class="num" id="vd-total">${brl(0)}</span></div>
     <label class="campo">Valor combinado (opcional)<input id="vd-combinado" inputmode="decimal" placeholder="Ex.: 3 por 5,00"></label>
-    <div class="seg" role="radiogroup" aria-label="Pagamento"><input type="radio" name="vd-modo" id="vd-m1" value="fiado" checked><label for="vd-m1">Fiado</label><input type="radio" name="vd-modo" id="vd-m2" value="pago"><label for="vd-m2">Pagou</label><input type="radio" name="vd-modo" id="vd-m3" value="parte"><label for="vd-m3">Parte</label></div>
+    <div class="seg" id="vd-modos" role="radiogroup" aria-label="Pagamento"><input type="radio" name="vd-modo" id="vd-m1" value="fiado" checked><label for="vd-m1">Fiado</label><input type="radio" name="vd-modo" id="vd-m2" value="pago"><label for="vd-m2">Pagou</label><input type="radio" name="vd-modo" id="vd-m3" value="parte"><label for="vd-m3">Parte</label></div>
     <div class="duas"><label class="campo" id="vd-parte-w" hidden>Pagou agora (R$)<input id="vd-parte" inputmode="decimal" placeholder="0,00"></label><span id="vd-forma-w" hidden>${campoForma("vd-forma")}</span>${camposData("vd-data")}</div>
     <div id="vd-aviso"></div>
     <div class="folha-pe"><button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Anotar venda</button></div>
@@ -87,6 +87,11 @@ function folhaVenda(clienteId) {
       };
       sel.addEventListener("change", () => {
         $("#vd-nova").hidden = sel.value !== "__nova";
+        // Sem cliente não há de quem cobrar: só existe a venda paga.
+        const semCliente = sel.value === "__sem";
+        $("#vd-modos").hidden = semCliente;
+        if (semCliente) $("#vd-m2").checked = true;
+        modo();
         if (sel.value === "__nova") $("#vd-nome").focus();
       });
       document.querySelectorAll('input[name="vd-modo"]').forEach((r) => r.addEventListener("change", modo));
@@ -110,7 +115,7 @@ function desenharCarrinho() {
           (i, k) => `<div class="linha${i.produtoId ? "" : " av"}">${
             i.produtoId
               ? `<span style="min-width:0;overflow-wrap:anywhere">${esc(i.nome)} <span class="muted small num">${brl(i.preco)}</span></span>`
-              : `<span class="avulso"><input data-k="${k}" data-campo="nome" value="${esc(i.nome)}" placeholder="O que levou" aria-label="Descrição"><input data-k="${k}" data-campo="preco" inputmode="decimal" value="${i.preco ? reaisInput(i.preco) : ""}" placeholder="R$" aria-label="Preço"></span>`
+              : `<span class="avulso"><input data-k="${k}" data-campo="nome" value="${esc(i.nome)}" placeholder="${vocabulario().avulso}" aria-label="Descrição"><input data-k="${k}" data-campo="preco" inputmode="decimal" value="${i.preco ? reaisInput(i.preco) : ""}" placeholder="R$" aria-label="Preço"></span>`
           }
         <span class="qtd"><button type="button" data-act="cart-menos" data-k="${k}" aria-label="Menos">−</button><span>${i.qtd}</span><button type="button" data-act="cart-mais" data-k="${k}" aria-label="Mais">+</button></span>
         <span class="valor" style="min-width:72px">${brl(Math.round(i.qtd * i.preco))}</span></div>`,
@@ -132,12 +137,18 @@ function desenharCarrinho() {
   $("#vd-total").textContent = brl(totalCarrinho());
 }
 
+function quemComprou(sel) {
+  if (sel === "__sem") return { semCliente: true };
+  if (sel !== "__nova") return { clienteId: sel };
+  return { clienteNovo: { nome: $("#vd-nome").value.trim(), telefone: $("#vd-fone").value.trim() || undefined } };
+}
+
 async function salvarVenda(confirmarRepeticao = false) {
   const sel = $("#vd-cli").value;
   const aviso = (m) => {
     $("#vd-aviso").innerHTML = m ? `<p class="aviso">${m}</p>` : "";
   };
-  if (!sel) return aviso("Escolha a cliente.");
+  if (!sel) return aviso("Escolha a cliente, ou “Sem cliente” se pagou na hora.");
   if (!carrinho.length) return aviso("Adicione pelo menos um item.");
   if (carrinho.some((i) => !i.produtoId && (!i.nome.trim() || !(i.preco > 0))))
     return aviso("No item avulso, escreva o que foi e o preço.");
@@ -146,9 +157,7 @@ async function salvarVenda(confirmarRepeticao = false) {
   const pago = modo === "pago" ? total : modo === "parte" ? lerReais($("#vd-parte").value) : 0;
   const comb = $("#vd-combinado").value.trim();
   const corpo = {
-    ...(sel === "__nova"
-      ? { clienteNovo: { nome: $("#vd-nome").value.trim(), telefone: $("#vd-fone").value.trim() || undefined } }
-      : { clienteId: sel }),
+    ...quemComprou(sel),
     itens: carrinho.map((i) =>
       i.produtoId ? { produtoId: i.produtoId, quantidade: i.qtd } : { nome: i.nome.trim(), quantidade: i.qtd, precoCentavos: i.preco },
     ),
@@ -228,7 +237,7 @@ function folhaCliente(editar) {
     <label class="campo">Nome<input id="cl-nome" value="${esc(c.nome)}" required autocomplete="off"></label>
     <label class="campo">WhatsApp<input id="cl-fone" inputmode="tel" value="${esc(fone(c.telefone))}" placeholder="(81) 99999-9999"></label>
     <label class="campo">Endereço / bairro<input id="cl-end" value="${esc(c.endereco)}" maxlength="120" autocomplete="off"></label>
-    <label class="campo">Observação<textarea id="cl-obs" rows="2" maxlength="300" placeholder="Ex.: paga dia 5, prefere maracujá">${esc(c.observacao)}</textarea></label>
+    <label class="campo">Observação<textarea id="cl-obs" rows="2" maxlength="300" placeholder="Ex.: ${vocabulario().observacao}">${esc(c.observacao)}</textarea></label>
     <label class="campo">Limite de fiado (R$, vazio = sem limite)<input id="cl-limite" inputmode="decimal" value="${c.limite ? reaisInput(c.limite) : ""}"></label>
     <div id="cl-aviso"></div>
     <div class="folha-pe"><button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Salvar</button></div></form>`,
@@ -277,7 +286,7 @@ function folhaProduto(p) {
     `<form id="f-prod" class="stack" data-id="${esc(i.id)}">
     <label class="campo">Nome<input id="pr-nome" value="${esc(i.nome)}" required maxlength="80" autocomplete="off"></label>
     <div class="duas"><label class="campo">Preço (R$)<input id="pr-preco" inputmode="decimal" value="${i.preco ? reaisInput(i.preco) : ""}" required></label>
-    <label class="campo">Custo por unidade (R$)<input id="pr-custo" inputmode="decimal" value="${i.custo != null ? reaisInput(i.custo) : ""}" placeholder="ingredientes, embalagem…"></label></div>
+    <label class="campo">Custo ${vocabulario().porItem} (R$)<input id="pr-custo" inputmode="decimal" value="${i.custo != null ? reaisInput(i.custo) : ""}" placeholder="${vocabulario().custoExemplo}"></label></div>
     <p class="small muted" id="pr-margem"></p>
     <div id="pr-aviso"></div>
     <div class="folha-pe">${p ? '<button type="button" class="perigo" data-act="remover-produto">Excluir</button>' : ""}<button type="button" data-act="fechar">Cancelar</button><button class="prim" type="submit">Salvar</button></div></form>`,
@@ -298,7 +307,7 @@ function mostrarMargem() {
     cu === null
       ? "Sem o custo, o Caderninho não calcula seu lucro."
       : pr > 0 && pr > cu
-        ? `Margem: <b>${brl(pr - cu)}</b> por unidade (${pct((pr - cu) / pr)} do preço).`
+        ? `Margem: <b>${brl(pr - cu)}</b> ${vocabulario().porItem} (${pct((pr - cu) / pr)} do preço).`
         : `<span style="color:var(--perigo)">Preço igual ou abaixo do custo.</span>`;
 }
 

@@ -19,7 +19,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 
 | Ferramenta                                              | Para quê                                                              | Grava?      |
 | ------------------------------------------------------- | --------------------------------------------------------------------- | ----------- |
-| `registrar_venda`                                       | "Ana levou 3 de morango, fiado" / "pagou 2 no pix"                    | sim         |
+| `registrar_venda`                                       | "Ana levou 3 de morango, fiado" / "vendi 2 no pix, sem cliente"       | sim         |
 | `registrar_pagamento`                                   | "Josué pagou 20" / "acertou"                                          | sim         |
 | `desfazer_ultimo`                                       | "errei, desfaz" (vira estorno; nada é apagado)                        | sim         |
 | `cadastrar_cliente`                                     | nome, telefone, endereço, observação, apelidos, limite de fiado       | sim         |
@@ -30,7 +30,7 @@ O plano está em [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md).
 | `definir_custo_fixo`                                    | "luz do freezer 90 por mês"                                           | sim         |
 | `resumo_do_mes`                                         | "como tá o mês?", "quanto falta pra empatar?"                         | não         |
 | `simular_preco`                                         | "e se eu vender a 3 reais?"                                           | não         |
-| `configurar_negocio`                                    | nome, chave Pix, meta de lucro                                        | sim         |
+| `configurar_negocio`                                    | nome, ramo (produtos ou serviços), chave Pix, meta de lucro           | sim         |
 | `cadastrar_clientes_em_lote`, `salvar_produtos_em_lote` | passar o caderno de papel de uma vez (até 100 clientes, 50 produtos)  | sim         |
 | `link_painel`                                           | "me manda o painel": link do painel visual (vê e anota), vale 30 dias | cria o link |
 
@@ -38,6 +38,7 @@ Proteções que não dependem do modelo de IA:
 
 - **Na dúvida, não grava.** Cliente com nome parecido, duas "Anas", produto sem preço: a ferramenta responde `NADA FOI ANOTADO` com as opções, e o assistente pergunta.
 - **Cliente nova só com confirmação** (`cliente_novo=true`).
+- **Venda sem cliente só paga na hora** (`sem_cliente=true`). Conta no mês e no lucro, não entra no fiado, e o banco recusa se ficar algo devendo.
 - **Venda repetida** (mesma cliente, mesmos itens, menos de 3 minutos) é barrada até a pessoa confirmar. Protege contra o assistente chamar a ferramenta duas vezes.
 - **Os números vêm prontos do servidor** (saldo, totais, lucro). As instruções do conector pedem ao assistente para não recalcular.
 - **Um link só enxerga o próprio negócio.** O negócio vem do link, nunca de um parâmetro.
@@ -64,7 +65,7 @@ O **console do admin** (`/admin/<código>`, fase 6b) lista os negócios com as c
 
 Com a **tela Equipe** liberada (fase 6c), a dona adiciona pessoas pelo painel, cada uma com os próprios links. Quem é da equipe anota e cobra, mas não vê lucro, custos nem configurações, e só desfaz o que ela mesma anotou.
 
-Na tela **Ajustes** do painel (só a dona), ela muda o nome do negócio, o Pix, o prazo para cobrar, as contas fixas, a meta de lucro e o texto da cobrança. O que existe no chat (`configurar_negocio`, `definir_custo_fixo`) continua valendo e grava no mesmo lugar.
+Na tela **Ajustes** do painel (só a dona), ela muda o nome do negócio, o ramo (produtos ou serviços; só troca as palavras), o Pix, o prazo para cobrar, as contas fixas, a meta de lucro e o texto da cobrança. O que existe no chat (`configurar_negocio`, `definir_custo_fixo`) continua valendo e grava no mesmo lugar.
 
 Com o **login** ligado (fase 6d), a pessoa entra em `/entrar` com um código de 6 números enviado por e-mail (Resend), e o conector é `https://.../mcp`, sem segredo, com OAuth. Quem já usa link cadastra o e-mail em **Meu acesso**, no painel; lá também se veem e desligam os aplicativos conectados.
 

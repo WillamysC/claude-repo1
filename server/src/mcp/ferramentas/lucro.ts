@@ -5,6 +5,7 @@ import { brl, centavosDeReais, type Centavos } from "../../dominio/dinheiro.js";
 import { contaPE, precoParaMargem } from "../../dominio/lucro.js";
 import type { Negocio } from "../../dominio/negocio.js";
 import { calcularMes, type Mes } from "../../dominio/relatorios.js";
+import { vocabularioDo, type Ramo } from "../../dominio/ramo.js";
 import { resumoMes } from "../../dominio/textos.js";
 import { type Contexto, Reais, type Resposta, responderTexto } from "./comum.js";
 
@@ -28,7 +29,7 @@ export function textoResumoMes(m: Mes, neg: Negocio): string {
     mes: m.nomeMes.charAt(0).toUpperCase() + m.nomeMes.slice(1),
     diaHoje: m.dia,
     diasRestantes: m.diasRestantes,
-    unidade: "unidades",
+    ramo: neg.ramo,
     noFiado: m.noFiado,
   };
   // No chat não existe o comando "cobra a <nome>" do WhatsApp.
@@ -52,7 +53,7 @@ export interface Simulacao {
  *
  *   textoSimulacao({ precoCentavos: 800, custoCentavos: 299, fixosCentavos: 100000, margemDesejadaPct: 60 })
  */
-export function textoSimulacao(sim: Simulacao): string {
+export function textoSimulacao(sim: Simulacao, ramo: Ramo = "produtos"): string {
   const c = contaPE(sim.precoCentavos, sim.custoCentavos, sim.fixosCentavos);
   const preco = brl(sim.precoCentavos);
   const custo = brl(sim.custoCentavos);
@@ -60,7 +61,7 @@ export function textoSimulacao(sim: Simulacao): string {
     return `Vendendo a ${preco} com custo de ${custo}, cada venda dá prejuízo: o preço não cobre o custo.` + textoPrecoSugerido(sim);
   const pe =
     sim.fixosCentavos > 0
-      ? `Com ${brl(sim.fixosCentavos)} de contas fixas, o ponto de equilíbrio é ${brl(c.pontoEquilibrio)} (≈ ${c.unidades} unidades no mês).`
+      ? `Com ${brl(sim.fixosCentavos)} de contas fixas, o ponto de equilíbrio é ${brl(c.pontoEquilibrio)} (≈ ${c.unidades} ${vocabularioDo(ramo).plural} no mês).`
       : "Sem contas fixas informadas, não dá para calcular o ponto de equilíbrio.";
   return `Preço ${preco} · custo ${custo}\nMargem de contribuição: ${(c.margem * 100).toFixed(1).replace(".", ",")}%\n${pe}${textoPrecoSugerido(sim)}`;
 }
@@ -149,7 +150,7 @@ function registrarSimularPreco({ s, banco, neg }: Contexto): void {
         fixosCentavos: fixos,
         margemDesejadaPct: a.margem_desejada_pct,
       };
-      return responderTexto(textoSimulacao(sim));
+      return responderTexto(textoSimulacao(sim, neg.ramo));
     },
   );
 }

@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { transacao, type Banco, type Conexao } from "../db/banco.js";
 import type { Sessao } from "../acesso.js";
 import type { Papel } from "../dominio/equipe.js";
+import { vocabularioDo, type Ramo } from "../dominio/ramo.js";
 import { medirUso, resultadoFerramenta, type AlvoDoUso } from "../uso.js";
 import { registrarCatalogo } from "./ferramentas/catalogo.js";
 import { registrarClientes } from "./ferramentas/clientes.js";
@@ -13,13 +14,14 @@ import { registrarVendas } from "./ferramentas/vendas.js";
 import { restringirFerramentas, type RegistrarFerramenta } from "./permissoes.js";
 
 export const INSTRUCOES_BASE = `Você está conectado ao Caderninho, o caderno de vendas e fiado de um pequeno negócio.
-QUEM_CONVERSA Ela fala do jeito dela ("a Ana levou 3 dudu de morango, fiado", "o Josué pagou 20"); você traduz isso em chamadas das ferramentas.
+QUEM_CONVERSA Ela fala do jeito dela ("EXEMPLO_VENDA", "o Josué pagou 20"); você traduz isso em chamadas das ferramentas.
 
 Regras:
 - Os números vêm sempre das ferramentas. Não calcule nem invente saldo, total, preço ou lucro por conta própria.
 - Depois de anotar algo, mostre a confirmação devolvida pela ferramenta, sem mudar valores.
 - Quando a ferramenta disser "NADA FOI ANOTADO", pergunte à pessoa o que falta (qual cliente, qual preço) e chame de novo. Nunca escolha sozinho entre dois clientes parecidos.
 - Só use cliente_novo=true quando a pessoa confirmar que é uma cliente nova.
+- Venda paga na hora de quem ela não quer identificar: registrar_venda com sem_cliente=true. Fiado sempre precisa de cliente.
 - Valores em reais com ponto decimal (2.5 = R$ 2,50). Datas em AAAA-MM-DD; sem data, vale hoje.
 - Uma mensagem pode ter várias operações ("Ana levou 2 e a Bia pagou 10"): faça uma chamada para cada.
 - Se ela errou, use desfazer_ultimo. Nada é apagado: o caderno guarda o estorno.
@@ -35,12 +37,12 @@ const QUEM_CONVERSA: Readonly<Record<Papel, string>> = {
 };
 
 /**
- * Instruções do conector para o papel de quem está no link.
+ * Instruções do conector para o papel de quem está no link, com um exemplo do ramo do negócio.
  *
  *   instrucoesPara("membro") // começa com "Você está conectado ao Caderninho" e explica o que a equipe não vê
  */
-export function instrucoesPara(papel: Papel): string {
-  return INSTRUCOES_BASE.replace("QUEM_CONVERSA", QUEM_CONVERSA[papel]);
+export function instrucoesPara(papel: Papel, ramo: Ramo = "produtos"): string {
+  return INSTRUCOES_BASE.replace("QUEM_CONVERSA", QUEM_CONVERSA[papel]).replace("EXEMPLO_VENDA", vocabularioDo(ramo).exemploVenda);
 }
 
 /**
@@ -62,7 +64,7 @@ function medirFerramentas(s: McpServer, alvo: AlvoDoUso): void {
  *   const servidor = criarServidorMcp(banco, sessao, { urlBase: "https://caderninho.exemplo" });
  */
 export function criarServidorMcp(banco: Banco, sessao: Sessao, opts: { urlBase?: string; loginLigado?: boolean } = {}): McpServer {
-  const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: instrucoesPara(sessao.papel) });
+  const s = new McpServer({ name: "caderninho", version: "0.3.0" }, { instructions: instrucoesPara(sessao.papel, sessao.negocio.ramo) });
   const neg = sessao.negocio;
   medirFerramentas(s, { banco, negocioId: neg.id, canal: "mcp" });
   restringirFerramentas(s, sessao.papel);

@@ -1,5 +1,6 @@
 import type { Conexao } from "../db/banco.js";
 import { criarDono, type NovaPessoa } from "./equipe.js";
+import type { Ramo } from "./ramo.js";
 
 /** Suspenso: o admin pausou (os links param). Encerrado: a conta foi fechada. */
 export type SituacaoNegocio = "ativo" | "suspenso" | "encerrado";
@@ -21,6 +22,8 @@ export interface Negocio {
   dias_cobrar: number;
   /** Texto da cobrança editado pela dona; null usa o padrão (modelo-cobranca.ts). */
   modelo_cobranca: string | null;
+  /** Vende produtos ou presta serviços: muda as palavras da tela e do chat (ramo.ts). */
+  ramo: Ramo;
 }
 
 /** Campos que a dona pode mudar; undefined = não mexe; null = apaga. */
@@ -32,6 +35,7 @@ export interface AjusteNegocio {
   metaLucroCentavos?: number | null;
   diasCobrar?: number;
   modeloCobranca?: string | null;
+  ramo?: Ramo;
 }
 
 /**
@@ -95,6 +99,7 @@ const COLUNA_DO_AJUSTE: Readonly<Record<keyof AjusteNegocio, string>> = {
   metaLucroCentavos: "meta_lucro_centavos",
   diasCobrar: "dias_cobrar",
   modeloCobranca: "modelo_cobranca",
+  ramo: "ramo",
 };
 
 /**

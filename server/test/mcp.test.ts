@@ -219,6 +219,27 @@ describe("conector MCP", () => {
     expect(origens.rows).toEqual([{ origem: "mcp" }]);
   });
 
+  it("venda sem cliente: só quando a pessoa diz, e sempre paga", async () => {
+    const { token } = await novoNegocio();
+    const { chamar } = await conectar(token);
+    await chamar("salvar_produto", { nome: "Coxinha", preco: 5 });
+    const itens = [{ produto: "coxinha", quantidade: 2 }];
+    expect(await chamar("registrar_venda", { itens })).toMatch(/^NADA FOI ANOTADO\. Pergunte para quem foi a venda/);
+    expect(await chamar("registrar_venda", { itens, cliente: "Ana", sem_cliente: true })).toMatch(/^NADA FOI ANOTADO.*não os dois/);
+    expect(await chamar("registrar_venda", { itens, sem_cliente: true, pago_agora: 4 })).toMatch(/^NADA FOI ANOTADO.*toda paga/);
+    const t = await chamar("registrar_venda", { itens, sem_cliente: true, forma_pagamento: "pix" });
+    expect(t).toBe("✅ Venda sem cliente: 2 Coxinha, R$ 10,00, pago.\nSe errou, é só pedir para desfazer.");
+    expect(await chamar("desfazer_ultimo")).toBe("↩️ Desfeito: 2 Coxinha (R$ 10,00), venda sem cliente.");
+  });
+
+  it("ramo: muda pelo chat e vale na hora e nas instruções da próxima conversa", async () => {
+    const { token } = await novoNegocio("Unhas da Bia");
+    const { chamar } = await conectar(token);
+    expect(await chamar("configurar_negocio", { ramo: "servicos" })).toContain("Ramo: serviços");
+    expect(await chamar("salvar_produto", { nome: "Pé e mão", preco: 50, custo: 5 })).toContain("por serviço");
+    expect((await conectar(token)).cliente.getInstructions()).toContain("a Ana fez pé e mão");
+  });
+
   it("um negócio não enxerga o caderno do outro", async () => {
     const a = await novoNegocio("Dudus da Vila");
     const b = await novoNegocio("Frio Certo");

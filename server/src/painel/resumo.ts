@@ -17,6 +17,7 @@ import {
 import type { ResultadoPeriodo } from "../dominio/lucro.js";
 import { versaoDaLogomarca } from "../dominio/logomarca.js";
 import { temPix, type Negocio } from "../dominio/negocio.js";
+import type { Ramo } from "../dominio/ramo.js";
 import { nomesDaEquipe } from "../dominio/equipe.js";
 import { calcularMes, montarCobranca, type Cobranca, type Mes } from "../dominio/relatorios.js";
 
@@ -56,7 +57,7 @@ export interface ProdutoPainel {
 
 export interface ResumoPainel {
   /** `logomarca` é a versão da imagem (GET .../logomarca?v=), ou null sem imagem. */
-  negocio: { nome: string | null; temPix: boolean; metaLucro: Centavos | null; diasCobrar: number; logomarca: string | null };
+  negocio: { nome: string | null; ramo: Ramo; temPix: boolean; metaLucro: Centavos | null; diasCobrar: number; logomarca: string | null };
   hoje: string;
   mes: MesPainel;
   fiado: { total: Centavos; devedores: DevedoraPainel[] };
@@ -182,6 +183,7 @@ export async function montarResumoPainel(c: Conexao, neg: Negocio): Promise<Resu
   return {
     negocio: {
       nome: neg.nome,
+      ramo: neg.ramo,
       temPix: temPix(neg),
       metaLucro: neg.meta_lucro_centavos,
       diasCobrar: neg.dias_cobrar,

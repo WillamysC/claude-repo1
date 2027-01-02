@@ -2,6 +2,8 @@ import { z } from "zod";
 import type { Banco } from "../../db/banco.js";
 import { listarProdutos, margemPct, removerProduto, resolverProduto, salvarProduto, type Produto } from "../../dominio/catalogo.js";
 import { brl } from "../../dominio/dinheiro.js";
+import type { Negocio } from "../../dominio/negocio.js";
+import { vocabularioDo, type Ramo } from "../../dominio/ramo.js";
 import { centavosOpcionais, type Contexto, naoAnotado, Reais, type Resposta, responderTexto } from "./comum.js";
 
 /**
@@ -18,9 +20,9 @@ export function textoCusto(p: Produto): string {
  *
  *   textoCustoEMargem(dudu) // " · custo R$ 0,85 · margem R$ 1,65 por unidade (66%)"
  */
-export function textoCustoEMargem(p: Produto): string {
+export function textoCustoEMargem(p: Produto, ramo: Ramo = "produtos"): string {
   if (p.custo_centavos == null || p.preco_centavos <= 0) return textoCusto(p);
-  return `${textoCusto(p)} · margem ${brl(p.preco_centavos - p.custo_centavos)} por unidade (${margemPct(p)}%)`;
+  return `${textoCusto(p)} · margem ${brl(p.preco_centavos - p.custo_centavos)} ${vocabularioDo(ramo).porItem} (${margemPct(p)}%)`;
 }
 
 /**
@@ -47,16 +49,16 @@ const EntradaSalvarProduto = {
   apelidos: z.array(z.string().min(1).max(40)).max(10).optional(),
 };
 
-async function salvarPeloChat(banco: Banco, negocioId: string, a: z.infer<z.ZodObject<typeof EntradaSalvarProduto>>): Promise<Resposta> {
+async function salvarPeloChat(banco: Banco, neg: Negocio, a: z.infer<z.ZodObject<typeof EntradaSalvarProduto>>): Promise<Resposta> {
   const dados = {
     nome: a.nome,
     precoCentavos: centavosOpcionais(a.preco),
     custoCentavos: centavosOpcionais(a.custo),
     apelidos: a.apelidos,
   };
-  const { produto: p, criado } = await salvarProduto(banco, negocioId, dados);
+  const { produto: p, criado } = await salvarProduto(banco, neg.id, dados);
   return responderTexto(
-    `✅ ${criado ? "Produto cadastrado" : "Produto atualizado"}: ${p.nome} · ${brl(p.preco_centavos)}${textoCustoEMargem(p)}`,
+    `✅ ${criado ? "Produto cadastrado" : "Produto atualizado"}: ${p.nome} · ${brl(p.preco_centavos)}${textoCustoEMargem(p, neg.ramo)}`,
   );
 }
 
@@ -72,7 +74,7 @@ function registrarSalvarProduto({ s, banco, neg }: Contexto): void {
     },
     async (a): Promise<Resposta> => {
       try {
-        return await salvarPeloChat(banco, neg.id, a);
+        return await salvarPeloChat(banco, neg, a);
       } catch (e) {
         return naoAnotado(e instanceof Error ? e.message : String(e));
       }

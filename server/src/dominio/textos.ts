@@ -8,6 +8,7 @@ import { brl, type Centavos } from "./dinheiro.js";
 import type { Aberto, ItemCompra, Lancamento } from "./livro.js";
 import type { ResultadoPeriodo } from "./lucro.js";
 import { MODELO_COBRANCA_PADRAO, preencherCobranca } from "./modelo-cobranca.js";
+import { vocabularioDo, type Ramo } from "./ramo.js";
 
 const RODAPE_DESFAZ = '\n_Errou? Mande "desfaz"._';
 
@@ -55,13 +56,14 @@ function situacaoCompra(l: Lancamento): string {
 }
 
 /**
- * Confirmação de venda anotada, com o saldo novo.
+ * Confirmação de venda anotada, com o saldo novo. Sem cliente (null) não há saldo.
  *
  *   confirmacaoCompra(ana, lancamento, 2800) // "✅ Ana Paula: 6 dudu, R$ 18,00, fiado.\n..."
  */
-export function confirmacaoCompra(cliente: Cliente, l: Lancamento, saldo: Centavos): string {
+export function confirmacaoCompra(cliente: Cliente | null, l: Lancamento, saldo: Centavos): string {
   const total = l.total_centavos ?? l.valor_centavos;
-  return `✅ ${cliente.nome}: ${descItens(l.itens)}, ${brl(total)}, ${situacaoCompra(l)}.\n${linhaSaldo(cliente.nome, saldo)}${RODAPE_DESFAZ}`;
+  const venda = `✅ ${cliente?.nome ?? "Venda sem cliente"}: ${descItens(l.itens)}, ${brl(total)}, ${situacaoCompra(l)}.`;
+  return `${venda}${cliente ? `\n${linhaSaldo(cliente.nome, saldo)}` : ""}${RODAPE_DESFAZ}`;
 }
 
 /**
@@ -78,11 +80,12 @@ export function confirmacaoPagamento(cliente: Cliente, valor: Centavos, saldo: C
  *
  *   confirmacaoEstorno(ana, pagamento, 1100) // "↩️ Desfeito: pagamento de R$ 5,00 de Ana. ..."
  */
-export function confirmacaoEstorno(cliente: Cliente, l: Lancamento, saldo: Centavos): string {
+export function confirmacaoEstorno(cliente: Cliente | null, l: Lancamento, saldo: Centavos): string {
   const oQue =
     l.tipo === "pagamento"
       ? `pagamento de ${brl(-l.valor_centavos)}`
       : `${descItens(l.itens)} (${brl(l.total_centavos ?? l.valor_centavos)})`;
+  if (!cliente) return `↩️ Desfeito: ${oQue}, venda sem cliente.`;
   return `↩️ Desfeito: ${oQue} de ${cliente.nome}.\n${linhaSaldo(cliente.nome, saldo)}`;
 }
 
@@ -118,21 +121,22 @@ export interface OpcoesResumoMes {
   mes: string;
   diaHoje: number;
   diasRestantes: number;
-  unidade: string;
+  ramo: Ramo;
   noFiado: Centavos;
 }
 
 /**
  * Resumo do mês em texto: vendido, margem, ponto de equilíbrio e quanto falta.
  *
- *   resumoMes(resultado, { mes: "Novembro", diaHoje: 20, diasRestantes: 10, unidade: "unidades", noFiado: 0 })
+ *   resumoMes(resultado, { mes: "Novembro", diaHoje: 20, diasRestantes: 10, ramo: "produtos", noFiado: 0 })
  */
 export function resumoMes(r: ResultadoPeriodo, opts: OpcoesResumoMes): string {
+  const palavras = vocabularioDo(opts.ramo);
   if (r.margem === null || r.fixos === 0)
-    return `📊 ${opts.mes}: vendido ${brl(r.receita)}.\nPra eu calcular seu lucro, me diga o custo dos produtos ("o dudu de morango sai 85 centavos") e as contas fixas do mês ("luz do freezer 90").`;
+    return `📊 ${opts.mes}: vendido ${brl(r.receita)}.\nPra eu calcular seu lucro, me diga o custo dos produtos ("${palavras.exemploCusto}") e as contas fixas do mês ("${palavras.exemploConta}").`;
   const cab = `📊 ${opts.mes} até hoje (dia ${opts.diaHoje})\nVendido: ${brl(r.receita)} · margem de ${Math.round(r.margem * 100)}%\nContas fixas: ${brl(r.fixos)}`;
   if (r.pontoEquilibrio === null) return `${cab}\n⚠️ Sua margem está zerada ou negativa: o preço não cobre o custo.`;
-  const pe = `Ponto de equilíbrio: ${brl(r.pontoEquilibrio)}${r.unidadesPE ? ` (≈ ${r.unidadesPE} ${opts.unidade} no mês)` : ""}`;
+  const pe = `Ponto de equilíbrio: ${brl(r.pontoEquilibrio)}${r.unidadesPE ? ` (≈ ${r.unidadesPE} ${palavras.plural} no mês)` : ""}`;
   const fiado = opts.noFiado > 0 ? `\n⚠️ ${brl(opts.noFiado)} estão no fiado. "cobra a <nome>" ajuda a fechar o mês.` : "";
   return `${cab}\n${pe}\n\n${linhaEmpate(r, opts)}${fiado}`;
 }
@@ -144,7 +148,8 @@ function linhaEmpate(r: ResultadoPeriodo, opts: OpcoesResumoMes): string {
 
 function ritmoParaEmpatar(faltaUnidades: number | null, opts: OpcoesResumoMes): string {
   if (!faltaUnidades) return "";
+  const { plural } = vocabularioDo(opts.ramo);
   // Último dia do mês: dividir por zero dias daria "Infinity por dia".
-  if (opts.diasRestantes <= 0) return ` (≈ ${faltaUnidades} ${opts.unidade}). Hoje é o último dia do mês`;
-  return ` (≈ ${faltaUnidades} ${opts.unidade} em ${opts.diasRestantes} dias, uns ${Math.ceil(faltaUnidades / opts.diasRestantes)} por dia)`;
+  if (opts.diasRestantes <= 0) return ` (≈ ${faltaUnidades} ${plural}). Hoje é o último dia do mês`;
+  return ` (≈ ${faltaUnidades} ${plural} em ${opts.diasRestantes} dias, uns ${Math.ceil(faltaUnidades / opts.diasRestantes)} por dia)`;
 }

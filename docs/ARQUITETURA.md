@@ -64,6 +64,8 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Anotar pelo painel: vendas (catálogo ou avulso; fiado, pago ou parte), pagamentos, desfazer, cadastrar e editar clientes | ✅ No ar |
 | Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
 | Tela Ajustes no painel (só a dona): nome, Pix, prazo de cobrança, contas fixas, meta e texto da cobrança (migração `011_ajustes_do_painel`) | ✅ Pronto; entra no ar com o merge na `main` |
+| Ramo do negócio (produtos ou serviços: muda palavras e exemplos, não as contas) e venda sem cliente, só paga na hora (migração `014_ramo_e_venda_sem_cliente`) | ✅ Pronto; entra no ar com o merge na `main` |
+| Ajustes por nicho (agenda, encomenda, parcelas, mensalidade, estoque, orçamento) | 📋 Issues no milestone "Ajustes por nicho" do GitHub |
 | Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
 | Piloto de 4 semanas (fase 5) | ⏳ Próximo: seguir `docs/PILOTO.md` |
 | Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c ✅ equipe no painel · 6d ✅ login por e-mail e OAuth |

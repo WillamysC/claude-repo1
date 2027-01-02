@@ -34,8 +34,11 @@ export class Recusou extends Error {
   }
 }
 
-/** Uma venda igual (mesma cliente, itens e valores) em menos disso é tratada como repetição acidental. */
-const JANELA_REPETICAO = "3 minutes";
+/**
+ * Uma venda igual (mesma cliente, itens e valores) em menos disso é tratada como repetição acidental.
+ * Sem cliente a janela é curta: no balcão, duas pessoas levam a mesma coisa em seguida; aqui só se pega o toque duplo.
+ */
+const SEGUNDOS_REPETICAO = { comCliente: 180, semCliente: 20 };
 const QTD_MAXIMA = 10_000;
 
 /**
@@ -52,10 +55,12 @@ export function dataDaOperacao(fuso: string, data?: string, agora: Date = new Da
 }
 
 export interface PedidoVenda {
-  cliente: Cliente;
+  /** null = venda sem cliente: só paga por inteiro, na hora. */
+  cliente: Cliente | null;
   itens: ItemCompra[];
   /** Valor fechado ("3 por 5 reais"); se omitido, vale a soma dos itens. */
   totalCombinadoCentavos?: Centavos;
+  /** Se omitido: nada foi pago (fiado) ou, na venda sem cliente, tudo. */
   pagoCentavos?: Centavos;
   forma?: Forma;
   data: string;
@@ -73,7 +78,7 @@ export interface VendaAnotada {
 }
 
 /**
- * Grava uma venda. Recusa total zero, pago maior que o total e venda igual à de menos de 3 minutos atrás.
+ * Grava uma venda. Recusa total zero, pago maior que o total, fiado sem cliente e venda igual à de instantes atrás.
  *
  *   const r = await anotarVenda(t, neg.id, { cliente, itens, data: hoje, origem: "painel" });
  */
@@ -82,10 +87,10 @@ export async function anotarVenda(c: Conexao, negocioId: string, p: PedidoVenda)
   if (!valores.ok) return valores;
   const { total, pago } = valores;
   if (!p.confirmarRepeticao && (await vendaRepetida(c, negocioId, p, total, pago)))
-    return recusa("repetida", `Uma venda igual para ${p.cliente.nome} (${brl(total)}) foi anotada há menos de 3 minutos.`);
+    return recusa("repetida", textoRepetida(p.cliente, total));
   const r = await registrarCompra(c, {
     negocioId,
-    clienteId: p.cliente.id,
+    clienteId: p.cliente?.id ?? null,
     itens: p.itens,
     totalInformadoCentavos: p.totalCombinadoCentavos,
     pagoNaHoraCentavos: pago,
@@ -94,7 +99,7 @@ export async function anotarVenda(c: Conexao, negocioId: string, p: PedidoVenda)
     origem: p.origem,
     autorId: p.autorId,
   });
-  const limite = p.cliente.limite_centavos;
+  const limite = p.cliente?.limite_centavos;
   return { ok: true, lancamento: r.lancamento, saldo: r.saldo, passouLimite: Boolean(limite && r.saldo > limite) };
 }
 
@@ -103,11 +108,16 @@ function validarPedido(p: PedidoVenda): Resultado<{ total: Centavos; pago: Centa
   const itemRuim = p.itens.map(problemaDoItem).find(Boolean);
   if (itemRuim) return recusa("invalida", itemRuim);
   const total = p.totalCombinadoCentavos ?? somaItens(p.itens);
-  const pago = p.pagoCentavos ?? 0;
+  const pago = p.pagoCentavos ?? (p.cliente ? 0 : total);
   if (total <= 0) return recusa("invalida", "O total da venda deu zero.");
   if (pago < 0) return recusa("invalida", `Valor pago negativo (${brl(pago)}).`);
   if (pago > total)
     return recusa("invalida", `O valor pago (${brl(pago)}) é maior que a venda (${brl(total)}). Se sobrou, anote o resto como pagamento.`);
+  if (!p.cliente && pago < total)
+    return recusa(
+      "invalida",
+      `Venda sem cliente precisa estar toda paga (recebi ${brl(pago)} de ${brl(total)}). Para o fiado, diga de quem é.`,
+    );
   return { ok: true, total, pago };
 }
 
@@ -118,12 +128,18 @@ function problemaDoItem(i: ItemCompra): string | null {
   return null;
 }
 
+function textoRepetida(cliente: Cliente | null, total: Centavos): string {
+  if (!cliente) return `Uma venda igual sem cliente (${brl(total)}) foi anotada há menos de ${SEGUNDOS_REPETICAO.semCliente} segundos.`;
+  return `Uma venda igual para ${cliente.nome} (${brl(total)}) foi anotada há menos de 3 minutos.`;
+}
+
 async function vendaRepetida(c: Conexao, negocioId: string, p: PedidoVenda, total: Centavos, pago: Centavos): Promise<boolean> {
+  const segundos = p.cliente ? SEGUNDOS_REPETICAO.comCliente : SEGUNDOS_REPETICAO.semCliente;
   const dup = await c.query(
-    `select 1 from lancamento l where negocio_id = $1 and cliente_id = $2 and tipo = 'compra' and total_centavos = $3
-        and pago_na_hora_centavos = $4 and itens = $5::jsonb and criado_em > now() - interval '${JANELA_REPETICAO}'
+    `select 1 from lancamento l where negocio_id = $1 and cliente_id is not distinct from $2::uuid and tipo = 'compra' and total_centavos = $3
+        and pago_na_hora_centavos = $4 and itens = $5::jsonb and criado_em > now() - make_interval(secs => $6)
         and ${NAO_ESTORNADO}`,
-    [negocioId, p.cliente.id, total, pago, JSON.stringify(p.itens)],
+    [negocioId, p.cliente?.id ?? null, total, pago, JSON.stringify(p.itens), segundos],
   );
   return Boolean(dup.rowCount);
 }
@@ -172,7 +188,7 @@ export interface QuemDesfaz {
 }
 
 /**
- * Desfaz o último lançamento das últimas 24 horas (vira estorno; nada é apagado).
+ * Desfaz o último lançamento das últimas 24 horas (vira estorno; nada é apagado). `cliente` null = venda sem cliente.
  *
  *   const r = await desfazerUltimo(t, neg.id, "painel", { autorId: sessao.usuarioId, podeDesfazerDosOutros: true });
  */
@@ -181,10 +197,11 @@ export async function desfazerUltimo(
   negocioId: string,
   origem: Origem,
   quem?: QuemDesfaz,
-): Promise<Resultado<{ estornado: Lancamento; saldo: Centavos; cliente: Cliente }>> {
+): Promise<Resultado<{ estornado: Lancamento; saldo: Centavos; cliente: Cliente | null }>> {
   const soDoAutor = quem !== undefined && !quem.podeDesfazerDosOutros;
   const r = await estornarUltimo(c, negocioId, { origem, autorId: quem?.autorId, soDoAutor });
   if (!r) return recusa("nada_a_fazer", `Não há registro${soDoAutor ? " seu" : ""} das últimas 24 horas para desfazer.`);
-  const cliente = (await clientePorId(c, negocioId, r.estornado.cliente_id, true))!;
+  const clienteId = r.estornado.cliente_id;
+  const cliente = clienteId ? await clientePorId(c, negocioId, clienteId, true) : null;
   return { ok: true, estornado: r.estornado, saldo: r.saldo, cliente };
 }

@@ -23,7 +23,8 @@ export type Origem = "whatsapp" | "painel" | "mcp";
 export interface Lancamento {
   id: string;
   negocio_id: string;
-  cliente_id: string;
+  /** null = venda sem cliente (paga na hora). */
+  cliente_id: string | null;
   tipo: "compra" | "pagamento" | "estorno" | "ajuste";
   valor_centavos: number;
   total_centavos: number | null;
@@ -39,7 +40,8 @@ export interface Lancamento {
 
 export interface NovaCompra {
   negocioId: string;
-  clienteId: string;
+  /** null = venda sem cliente (só a paga na hora). */
+  clienteId: string | null;
   itens: ItemCompra[];
   /** Quando ela fala o valor ("3 dudu por 5 reais"), vale o informado em vez da soma dos itens. */
   totalInformadoCentavos?: Centavos;
@@ -88,7 +90,7 @@ export function somaItens(itens: Pick<ItemCompra, "qtd" | "precoCentavos">[]): C
 }
 
 /**
- * Grava a compra (paga, fiado ou parte paga) e devolve o saldo novo da cliente.
+ * Grava a compra (paga, fiado ou parte paga) e devolve o saldo novo da cliente (0 na venda sem cliente).
  *
  *   await registrarCompra(banco, { negocioId, clienteId, ocorreuEm: hoje, itens: [{ nome: "dudu", qtd: 2, precoCentavos: 250 }] });
  */
@@ -111,7 +113,7 @@ export async function registrarCompra(c: Conexao, n: NovaCompra): Promise<Regist
       n.autorId ?? null,
     ],
   );
-  return { lancamento: r.rows[0]!, saldo: await saldo(c, n.clienteId) };
+  return { lancamento: r.rows[0]!, saldo: await saldoOuZero(c, n.clienteId) };
 }
 
 function validarCompra(n: NovaCompra): { total: Centavos; pago: Centavos } {
@@ -125,6 +127,7 @@ function validarCompra(n: NovaCompra): { total: Centavos; pago: Centavos } {
   if (total <= 0) throw new Error(`Compra com valor zero ou negativo (total ${total}; esperado > 0)`);
   if (pago < 0 || pago > total)
     throw new Error(`Valor pago na hora (${pago}) maior que a compra (${total}) ou negativo; esperado entre 0 e o total`);
+  if (n.clienteId === null && pago < total) throw new Error(`Compra sem cliente precisa estar paga (pago ${pago}; esperado ${total})`);
   return { total, pago };
 }
 
@@ -189,7 +192,7 @@ export async function estornarUltimo(
      values ($1, $2, 'estorno', $3, current_date, $4, $5, $6, $7)`,
     [negocioId, alvo.cliente_id, -alvo.valor_centavos, alvo.id, opts.mensagemId ?? null, opts.origem ?? "whatsapp", opts.autorId ?? null],
   );
-  return { estornado: alvo, saldo: await saldo(c, alvo.cliente_id) };
+  return { estornado: alvo, saldo: await saldoOuZero(c, alvo.cliente_id) };
 }
 
 async function ultimoEstornavel(c: Conexao, negocioId: string, janelaHoras: number, autorId?: string): Promise<Lancamento | undefined> {
@@ -215,6 +218,9 @@ export async function saldo(c: Conexao, clienteId: string): Promise<Centavos> {
   ]);
   return r.rows[0]!.s;
 }
+
+/** Venda sem cliente é sempre paga na hora: não há saldo para somar. */
+const saldoOuZero = async (c: Conexao, clienteId: string | null): Promise<Centavos> => (clienteId ? saldo(c, clienteId) : 0);
 
 /**
  * Lançamentos válidos (sem os estornados e sem os próprios estornos), do mais antigo ao mais novo.

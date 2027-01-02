@@ -95,6 +95,7 @@ describe("tela Ajustes", () => {
     const { pedir } = await preparar();
     expect((await pedir("GET", "/ajustes")).json).toEqual({
       nome: "Sial Gourmet",
+      ramo: "produtos",
       pixChave: null,
       pixNome: null,
       pixCidade: null,
@@ -139,6 +140,13 @@ describe("tela Ajustes", () => {
     await salvar({ diasCobrar: 20, modeloCobranca: "{nome}, faltam {valor}" });
     expect((await pedir<ResumoPainel>("GET", "")).json.negocio.diasCobrar).toBe(20);
     expect((await pedir<ExtratoPainel>("GET", `/clientes/${ana.id}`)).json.cobranca!.texto).toBe("Ana, faltam R$ 2,50");
+  });
+
+  it("ramo: salva, chega no resumo e recusa o que não existe", async () => {
+    const { pedir, salvar } = await preparar();
+    expect((await salvar({ ramo: "servicos" })).json.ramo).toBe("servicos");
+    expect((await pedir<ResumoPainel>("GET", "")).json.negocio.ramo).toBe("servicos");
+    expect((await salvar({ ramo: "igreja" })).status).toBe(400);
   });
 
   it("pedido com erro não grava nada", async () => {

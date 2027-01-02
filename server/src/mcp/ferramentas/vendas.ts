@@ -32,10 +32,16 @@ const ItemPedido = z.object({
 type ItemPedido = z.infer<typeof ItemPedido>;
 
 const EntradaVenda = {
-  cliente: z.string().min(1).max(80).describe("Nome, apelido ou id do cliente"),
+  cliente: z.string().min(1).max(80).optional().describe("Nome, apelido ou id do cliente. Só omita com sem_cliente=true"),
+  sem_cliente: z
+    .boolean()
+    .optional()
+    .describe("true só para venda paga na hora a quem a pessoa não quer identificar. Conta no mês, mas não entra no fiado"),
   itens: z.array(ItemPedido).min(1).max(30),
   total_combinado: Reais.optional().describe('Quando ela fala um valor fechado ("3 por 5 reais"), vale este total'),
-  pago_agora: Reais.optional().describe("Quanto foi pago no ato. 0 ou omitido = tudo no fiado. Igual ao total = pago."),
+  pago_agora: Reais.optional().describe(
+    "Quanto foi pago no ato. 0 ou omitido = tudo no fiado. Igual ao total = pago. Com sem_cliente=true, omita: vale o total.",
+  ),
   forma_pagamento: FormaPagamento,
   data: DataIso,
   cliente_novo: z.boolean().optional().describe("true só se a pessoa confirmou que é cliente nova"),
@@ -74,8 +80,22 @@ async function itensDaVenda(c: Conexao, negocioId: string, pedido: ItemPedido[])
   return resultados.filter((r): r is ItemCompra => typeof r !== "string");
 }
 
-/** Cliente da venda; cadastra só com cliente_novo=true e nenhum parecido. Resposta = pergunta para a dona. */
-async function clienteDaVenda(c: Conexao, negocioId: string, a: PedidoVendaChat): Promise<{ cli: Cliente; nova: boolean } | Resposta> {
+/** Sem nome, só grava se a pessoa disse que é venda sem cliente: esquecer o nome não pode virar venda paga. */
+function problemaDeIdentificacao(a: PedidoVendaChat): string | null {
+  if (a.cliente && a.sem_cliente) return "Informe o cliente ou sem_cliente=true, não os dois.";
+  if (a.cliente || a.sem_cliente) return null;
+  return "Pergunte para quem foi a venda. Se foi paga na hora e a pessoa não quer dizer quem é, chame de novo com sem_cliente=true.";
+}
+
+/** Cliente da venda (null = sem cliente); cadastra só com cliente_novo=true e nenhum parecido. Resposta = pergunta para a dona. */
+async function clienteDaVenda(
+  c: Conexao,
+  negocioId: string,
+  a: PedidoVendaChat,
+): Promise<{ cli: Cliente | null; nova: boolean } | Resposta> {
+  const problema = problemaDeIdentificacao(a);
+  if (problema) return naoAnotado(problema);
+  if (!a.cliente) return { cli: null, nova: false };
   const rc = await resolverCliente(c, negocioId, a.cliente);
   if (rc.tipo === "unico") return { cli: rc.item, nova: false };
   if (rc.tipo === "nenhum" && a.cliente_novo) return { cli: await criarCliente(c, negocioId, a.cliente), nova: true };
@@ -87,10 +107,10 @@ async function clienteDaVenda(c: Conexao, negocioId: string, a: PedidoVendaChat)
  *
  *   textoVendaAnotada(ana, venda, { nova: true, data: "2026-11-20", hoje: "2026-11-21" })
  */
-export function textoVendaAnotada(cli: Cliente, r: VendaAnotada, o: { nova: boolean; data: string; hoje: string }): string {
+export function textoVendaAnotada(cli: Cliente | null, r: VendaAnotada, o: { nova: boolean; data: string; hoje: string }): string {
   let txt = semRodape(confirmacaoCompra(cli, r.lancamento, r.saldo));
-  if (o.nova) txt += `\n(Cliente nova cadastrada: ${cli.nome}.)`;
-  if (r.passouLimite) txt += `\n⚠️ Passou do limite de fiado de ${brl(cli.limite_centavos!)}.`;
+  if (cli && o.nova) txt += `\n(Cliente nova cadastrada: ${cli.nome}.)`;
+  if (cli && r.passouLimite) txt += `\n⚠️ Passou do limite de fiado de ${brl(cli.limite_centavos!)}.`;
   if (o.data !== o.hoje) txt += `\n(Data da venda: ${dataBR(o.data)}.)`;
   return txt + DICA_DESFAZER;
 }
@@ -104,7 +124,7 @@ async function venderNaTransacao(c: Conexao, neg: Negocio, a: PedidoVendaChat, d
     cliente: quem.cli,
     itens,
     totalCombinadoCentavos: centavosOpcionais(a.total_combinado),
-    pagoCentavos: centavosOpcionais(a.pago_agora) ?? 0,
+    pagoCentavos: centavosOpcionais(a.pago_agora),
     forma: a.forma_pagamento,
     data,
     confirmarRepeticao: a.confirmar_repeticao,
@@ -132,7 +152,7 @@ function registrarRegistrarVenda({ s, neg, usuarioId, tx }: Contexto): void {
     {
       title: "Registrar venda",
       description:
-        "Anota uma venda para um cliente: paga na hora, no fiado, ou parte paga. Use os nomes dos produtos como a pessoa falou; o preço vem do catálogo. " +
+        "Anota uma venda: paga na hora, no fiado, ou parte paga. Precisa do cliente, a não ser na venda paga na hora com sem_cliente=true. Use os nomes dos produtos como a pessoa falou; o preço vem do catálogo. " +
         "Se o produto não estiver no catálogo, informe preco_unitario. Devolve a confirmação com o saldo do cliente.",
       inputSchema: EntradaVenda,
     },

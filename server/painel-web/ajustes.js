@@ -12,6 +12,9 @@ async function abrirAjustes() {
 const rodapeAjuste = (rotulo, extra = "") =>
   `<div data-aviso></div><div class="folha-pe">${extra}<button class="prim" type="submit">${rotulo}</button></div>`;
 
+const opcaoRamo = (ramo, rotulo) =>
+  `<input type="radio" name="aj-ramo" id="aj-ramo-${ramo}" value="${ramo}" ${ajustes.ramo === ramo ? "checked" : ""}><label for="aj-ramo-${ramo}">${rotulo}</label>`;
+
 function cartaoNegocio() {
   const a = ajustes;
   const comecouPix = a.pixChave || a.pixNome || a.pixCidade;
@@ -20,6 +23,7 @@ function cartaoNegocio() {
     : `<p class="small muted">A cobrança sai com o Pix copia e cola, já com o valor.</p>`;
   return `<form class="card" id="aj-negocio"><h2>Seu negócio</h2>
     <label class="campo">Nome que aparece nas mensagens<input id="aj-nome" value="${esc(a.nome)}" required maxlength="80" autocomplete="off"></label>
+    <div class="stack" style="gap:6px"><span class="small">O que você faz?</span><div class="seg" role="radiogroup" aria-label="O que você faz?">${opcaoRamo("produtos", "Vendo produtos")}${opcaoRamo("servicos", "Presto serviços")}</div></div>
     <label class="campo">Chave Pix<input id="aj-pix" value="${esc(a.pixChave)}" maxlength="77" autocomplete="off" autocapitalize="off" placeholder="CPF, celular, e-mail ou chave aleatória"></label>
     <div class="duas"><label class="campo">Nome de quem recebe<input id="aj-pix-nome" value="${esc(a.pixNome)}" maxlength="60" autocomplete="off" placeholder="como está no banco"></label>
     <label class="campo">Cidade<input id="aj-pix-cidade" value="${esc(a.pixCidade)}" maxlength="40" autocomplete="off"></label></div>
@@ -30,7 +34,7 @@ function cartaoNegocio() {
 
 const linhaConta = (
   f,
-) => `<div class="conta-linha"><input data-conta="nome" value="${esc(f.nome)}" maxlength="60" autocomplete="off" placeholder="Ex.: luz do freezer" aria-label="Conta">
+) => `<div class="conta-linha"><input data-conta="nome" value="${esc(f.nome)}" maxlength="60" autocomplete="off" placeholder="Ex.: ${vocabulario().contaExemplo}" aria-label="Conta">
   <input data-conta="valor" inputmode="decimal" value="${f.valor ? reaisInput(f.valor) : ""}" placeholder="R$" aria-label="Valor por mês"><button type="button" class="mini" data-act="aj-tirar-conta" aria-label="Tirar conta">✕</button></div>`;
 
 function cartaoContas() {
@@ -58,12 +62,13 @@ function telaAjustes() {
     Object.values(CARTOES_AJUSTES)
       .map((cartao) => cartao())
       .join("") +
-    `<a class="card" href="#lucro" style="text-decoration:none;color:inherit"><span class="eyebrow">Catálogo</span><b>Produtos, preços e custos</b><span class="small muted">Ficam na tela Lucro, com a margem de cada um.</span></a>`
+    `<a class="card" href="#lucro" style="text-decoration:none;color:inherit"><span class="eyebrow">Catálogo</span><b>${vocabulario().catalogo}</b><span class="small muted">Ficam na tela Lucro, com a margem de cada um.</span></a>`
   );
 }
 
 const pedidoNegocio = () => ({
   nome: $("#aj-nome").value.trim(),
+  ramo: document.querySelector('input[name="aj-ramo"]:checked').value,
   pixChave: $("#aj-pix").value.trim(),
   pixNome: $("#aj-pix-nome").value.trim(),
   pixCidade: $("#aj-pix-cidade").value.trim(),

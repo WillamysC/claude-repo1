@@ -35,7 +35,7 @@ describe("textos do catálogo e do lucro", () => {
 describe("textos do negócio", () => {
   it("ficha mostra o que falta para o Pix", () => {
     expect(textoNegocio(exemploNegocio({ pix_chave: "a@b.c" }))).toBe(
-      "Negócio: Dudus da Vila\nPix: a@b.c · — · —\nMeta de lucro: —\nFalta para a cobrança sair com Pix: nome do recebedor do Pix, cidade do Pix.",
+      "Negócio: Dudus da Vila\nRamo: produtos\nPix: a@b.c · — · —\nMeta de lucro: —\nFalta para a cobrança sair com Pix: nome do recebedor do Pix, cidade do Pix.",
     );
   });
   it("vencimento do link em 30 dias, no fuso do negócio", () => {

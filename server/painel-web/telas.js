@@ -48,7 +48,7 @@ function cartaoMeta(m) {
   return `<a class="card" href="#lucro" style="text-decoration:none;color:inherit">
     <div class="row between"><span class="eyebrow">Ponto de equilíbrio de ${esc(m.nome)}</span><span class="small muted num">${brl(m.receita)} de ${brl(m.pontoEquilibrio)}</span></div>
     <div class="barra ${passou ? "ok" : ""}" role="img" aria-label="${Math.round(prog * 100)}% do ponto de equilíbrio"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
-    <b>${passou ? `Passou do empate: lucro estimado de ${brl(m.resultado)}` : `Faltam ${brl(m.faltaParaEmpatar)}${m.faltaUnidades ? ` (≈ ${m.faltaUnidades} unidades)` : ""} pra empatar`}</b>
+    <b>${passou ? `Passou do empate: lucro estimado de ${brl(m.resultado)}` : `Faltam ${brl(m.faltaParaEmpatar)}${m.faltaUnidades ? ` (≈ ${m.faltaUnidades} ${vocabulario().unidades})` : ""} pra empatar`}</b>
     <span class="small muted">${passou ? "Cada venda a mais agora é lucro." : m.diasRestantes > 0 ? `${m.diasRestantes} dias pela frente.` : "Hoje é o último dia do mês."}</span></a>`;
 }
 
@@ -183,7 +183,7 @@ function telaLucro() {
     h += `<section class="card">
       <p class="resultado ${passou ? "lucro" : ""}">${passou ? `Lucro estimado: ${brl(m.resultado)}` : `Faltam ${brl(m.faltaParaEmpatar)} pra empatar`}</p>
       <div class="barra ${passou ? "ok" : ""}"><i style="width:${(prog * 100).toFixed(1)}%"></i></div>
-      <p class="small muted">Ponto de equilíbrio: <b>${brl(m.pontoEquilibrio)}</b>${m.unidadesPE ? ` ≈ <b>${m.unidadesPE} unidades</b> no mês` : ""}.${!passou && m.faltaUnidades && m.diasRestantes > 0 ? ` Faltam ≈ ${m.faltaUnidades} em ${m.diasRestantes} dias (≈ ${Math.ceil(m.faltaUnidades / m.diasRestantes)} por dia).` : ""}</p>
+      <p class="small muted">Ponto de equilíbrio: <b>${brl(m.pontoEquilibrio)}</b>${m.unidadesPE ? ` ≈ <b>${m.unidadesPE} ${vocabulario().unidades}</b> no mês` : ""}.${!passou && m.faltaUnidades && m.diasRestantes > 0 ? ` Faltam ≈ ${m.faltaUnidades} em ${m.diasRestantes} dias (≈ ${Math.ceil(m.faltaUnidades / m.diasRestantes)} por dia).` : ""}</p>
       <div class="conta">
         <span>Vendido no mês</span><span>${brl(m.receita)}</span>
         <span>− Custo do que foi vendido</span><span>${brl(m.custoVariavel)}</span>
@@ -197,7 +197,7 @@ function telaLucro() {
     </section>`;
   } else {
     h += `<section class="card"><h2>Quanto você precisa vender pra ter lucro?</h2>
-      <p class="small">São dois números: <b>quanto custa cada produto</b> (no catálogo abaixo) e <b>as contas fixas do mês</b> (luz, gás, MEI), que você cadastra logo abaixo. Com eles aparece aqui o ponto de equilíbrio: quanto vender para ficar no zero a zero.</p></section>`;
+      <p class="small">São dois números: <b>quanto custa cada ${vocabulario().oItem}</b> (no catálogo abaixo) e <b>as contas fixas do mês</b> (luz, gás, MEI), que você cadastra logo abaixo. Com eles aparece aqui o ponto de equilíbrio: quanto vender para ficar no zero a zero.</p></section>`;
   }
   h += `<section class="secao"><div class="secao-head"><h2>Contas fixas</h2>${botaoAjustes(m.contasFixas.length ? "Editar" : "Cadastrar")}</div><div class="lista">${
     m.contasFixas
@@ -211,7 +211,7 @@ function telaLucro() {
     <div class="duas"><label class="campo">Vendo por (R$)<input id="sm-preco" inputmode="decimal" value="${v(ex.preco)}"></label><label class="campo">Custa (R$)<input id="sm-custo" inputmode="decimal" value="${v(ex.custo)}"></label></div>
     <label class="campo">Contas fixas do mês (R$)<input id="sm-fixos" inputmode="decimal" value="${v(m.fixos || 100000)}"></label>
     <div class="tres" id="sm-saida"></div>
-    <div class="formula">Margem = (preço − custo) ÷ preço · Ponto de equilíbrio = fixos ÷ margem · Unidades = ponto de equilíbrio ÷ preço</div></section>`;
+    <div class="formula">Margem = (preço − custo) ÷ preço · Ponto de equilíbrio = fixos ÷ margem · Quantidade = ponto de equilíbrio ÷ preço</div></section>`;
   return h;
 }
 
@@ -229,9 +229,9 @@ function linhaProduto(p, fixos) {
 function secaoProdutos(produtos, fixos) {
   const corpo = produtos.length
     ? `<div class="tabela"><table><thead><tr><th>Item</th><th>Preço</th><th>Custo</th><th>Margem</th><th>Pra empatar*</th></tr></thead><tbody>${produtos.map((p) => linhaProduto(p, fixos)).join("")}</tbody></table></div>
-    <p class="small muted">* Quantos seria preciso vender no mês, só desse item, para pagar os custos fixos. No custo entra tudo que acompanha cada venda: ingredientes, saquinho, gás, taxa da maquininha.</p>`
-    : `<div class="lista"><p class="vazio">Cadastre seus produtos com preço e custo.</p></div>`;
-  return `<section class="secao"><div class="secao-head"><div><h2>Margem de cada produto</h2><p class="small muted">toque para mudar preço ou custo</p></div><button class="mini prim" data-act="novo-produto">+ Item</button></div>${corpo}</section>`;
+    <p class="small muted">* Quantos seria preciso vender no mês, só desse item, para pagar os custos fixos. No custo entra tudo que acompanha cada venda: ${vocabulario().custoInclui}.</p>`
+    : `<div class="lista"><p class="vazio">Cadastre cada ${vocabulario().oItem} com preço e custo.</p></div>`;
+  return `<section class="secao"><div class="secao-head"><div><h2>Margem de cada ${vocabulario().oItem}</h2><p class="small muted">toque para mudar preço ou custo</p></div><button class="mini prim" data-act="novo-produto">+ Item</button></div>${corpo}</section>`;
 }
 
 function simular() {
@@ -241,7 +241,7 @@ function simular() {
   out.innerHTML =
     c.pe === null
       ? `<div style="grid-column:1/-1"><b style="color:var(--perigo);font-size:1rem">Preço abaixo do custo: cada venda dá prejuízo.</b></div>`
-      : `<div><span class="eyebrow">Margem</span><b>${(c.margem * 100).toFixed(1).replace(".", ",")}%</b></div><div><span class="eyebrow">Empate</span><b>${brl(c.pe)}</b></div><div><span class="eyebrow">Unidades</span><b>${c.unidades}</b></div>`;
+      : `<div><span class="eyebrow">Margem</span><b>${(c.margem * 100).toFixed(1).replace(".", ",")}%</b></div><div><span class="eyebrow">Empate</span><b>${brl(c.pe)}</b></div><div><span class="eyebrow">${vocabulario().unidades}</span><b>${c.unidades}</b></div>`;
 }
 
 function erro(e) {
