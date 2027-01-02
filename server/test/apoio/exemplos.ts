@@ -58,3 +58,8 @@ export function exemploLancamento(extra: Partial<Lancamento> = {}): Lancamento {
     ...extra,
   };
 }
+
+/** Bytes com a assinatura de um PNG (o servidor confere só o começo; a imagem em si não abre). */
+export function exemploPng(miolo = "logo"): Buffer {
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from(miolo)]);
+}

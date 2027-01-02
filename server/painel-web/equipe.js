@@ -1,7 +1,7 @@
 "use strict";
 // Painel do Caderninho. Tela Equipe (fase 6c): só a dona, quando o admin liberou a tela para o negócio.
 // Adicionar pessoa, mudar papel, gerar links novos e tirar da equipe. As regras ficam no servidor (/api/painel/<token>/equipe).
-// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, equipe.js, app.js.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, logomarca.js, equipe.js, app.js.
 let equipe = null;
 const NOME_PAPEL = { dono: "dona", membro: "equipe" };
 const diaHora = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "ainda não usou");

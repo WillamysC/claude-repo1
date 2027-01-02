@@ -15,6 +15,7 @@ import {
   type Lancamento,
 } from "../dominio/livro.js";
 import type { ResultadoPeriodo } from "../dominio/lucro.js";
+import { versaoDaLogomarca } from "../dominio/logomarca.js";
 import { temPix, type Negocio } from "../dominio/negocio.js";
 import { nomesDaEquipe } from "../dominio/equipe.js";
 import { calcularMes, montarCobranca, type Cobranca, type Mes } from "../dominio/relatorios.js";
@@ -54,7 +55,8 @@ export interface ProdutoPainel {
 }
 
 export interface ResumoPainel {
-  negocio: { nome: string | null; temPix: boolean; metaLucro: Centavos | null; diasCobrar: number };
+  /** `logomarca` é a versão da imagem (GET .../logomarca?v=), ou null sem imagem. */
+  negocio: { nome: string | null; temPix: boolean; metaLucro: Centavos | null; diasCobrar: number; logomarca: string | null };
   hoje: string;
   mes: MesPainel;
   fiado: { total: Centavos; devedores: DevedoraPainel[] };
@@ -170,14 +172,21 @@ const produtoDoPainel = (p: Produto): ProdutoPainel => ({ id: p.id, nome: p.nome
  */
 export async function montarResumoPainel(c: Conexao, neg: Negocio): Promise<ResumoPainel> {
   const hoje = hojeEm(neg.fuso);
-  const [mes, fiado, clientes, produtos] = await Promise.all([
+  const [mes, fiado, clientes, produtos, logomarca] = await Promise.all([
     calcularMes(c, neg),
     devedorasDoPainel(c, neg, hoje),
     clientesDaLista(c, neg.id),
     listarProdutos(c, neg.id),
+    versaoDaLogomarca(c, neg.id),
   ]);
   return {
-    negocio: { nome: neg.nome, temPix: temPix(neg), metaLucro: neg.meta_lucro_centavos, diasCobrar: neg.dias_cobrar },
+    negocio: {
+      nome: neg.nome,
+      temPix: temPix(neg),
+      metaLucro: neg.meta_lucro_centavos,
+      diasCobrar: neg.dias_cobrar,
+      logomarca,
+    },
     hoje,
     // O mês atual sempre já começou, então calcularMes não volta null aqui.
     mes: mesDoPainel(mes!),
