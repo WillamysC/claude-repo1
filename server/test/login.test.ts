@@ -48,6 +48,14 @@ describe("código por e-mail", () => {
     expect((await nav.pedir("GET", `/api/painel/${neg.id}`)).status).toBe(401);
   });
 
+  it("quem digita só o domínio vê a apresentação, com o botão de entrar", async () => {
+    const r = await app.request("/");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("x-robots-tag")).toBeNull();
+    expect(await r.text()).toContain('href="/entrar"');
+    expect((await app.request("/inicio-web/inicio.css")).status).toBe(200);
+  });
+
   it("sem sessão, o endereço do painel leva ao login", async () => {
     const neg = await negocioDaLucia();
     const r = await nav.pedir("GET", `/painel/${neg.id}`);

@@ -2,6 +2,7 @@ import { Hono, type MiddlewareHandler } from "hono";
 import type { Banco } from "./db/banco.js";
 import type { Log } from "./log.js";
 import { montarAdmin } from "./admin/rota.js";
+import { montarInicio } from "./inicio.js";
 import { levarAoEnderecoOficial, type LoginLigado } from "./login/comum.js";
 import { montarLogin } from "./login/rota.js";
 import { montarMcp } from "./mcp/rota.js";
@@ -77,6 +78,7 @@ export function criarApp(d: DepsApp): Hono {
   montarPainel(app, d.banco, { log: d.log, publicUrl: d.publicUrl, login: d.login });
   montarAdmin(app, d.banco, { publicUrl: d.publicUrl, login: d.login, log: d.log });
   if (d.login) {
+    montarInicio(app);
     montarLogin(app, d.banco, { login: d.login, log: d.log });
     montarOauth(app, d.banco, d.login.urlBase);
   }
