@@ -127,6 +127,16 @@ Sem este passo, tudo funciona só com os links secretos.
 
 Quem já usa: cada pessoa cadastra o próprio e-mail em **Meu acesso**. Quem entra agora: preencha o e-mail ao criar o negócio (admin) ou ao adicionar a pessoa (Equipe), e o convite já sai sem link secreto.
 
+## 7. Domínio próprio no endereço do site
+
+Faça antes de as pessoas conectarem o Claude e o ChatGPT pelo login: depois, trocar o endereço exige conectar de novo.
+
+1. No Render, **Settings → Custom Domains → Add Custom Domain**, com o seu domínio. Crie no DNS os registros que ele mostrar e espere ficar verificado e com certificado.
+2. Abra `https://SEUDOMINIO/saude`. Só siga se responder `{"ok":true}`.
+3. Troque a `PUBLIC_URL` para `https://SEUDOMINIO`. Nunca antes do passo 2: com o login ligado, as páginas do endereço antigo passam a levar ao novo.
+
+Deixe o endereço `.onrender.com` ativo: os conectores antigos (`/mcp/<código>`) apontam para ele.
+
 ## Se algo der errado
 
 | Sintoma | O que fazer |

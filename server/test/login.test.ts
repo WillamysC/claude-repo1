@@ -48,6 +48,14 @@ describe("código por e-mail", () => {
     expect((await nav.pedir("GET", `/api/painel/${neg.id}`)).status).toBe(401);
   });
 
+  it("quem digita só o domínio vê a apresentação, com o botão de entrar", async () => {
+    const r = await app.request("/");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("x-robots-tag")).toBeNull();
+    expect(await r.text()).toContain('href="/entrar"');
+    expect((await app.request("/inicio-web/inicio.css")).status).toBe(200);
+  });
+
   it("sem sessão, o endereço do painel leva ao login", async () => {
     const neg = await negocioDaLucia();
     const r = await nav.pedir("GET", `/painel/${neg.id}`);
@@ -136,6 +144,24 @@ describe("limites da sessão", () => {
     expect((await semLogin.request("/entrar")).status).toBe(404);
     expect((await semLogin.request("/mcp", { method: "POST" })).status).toBe(404);
     expect((await semLogin.request(`/painel/${neg.id}`)).status).toBe(401);
+  });
+});
+
+describe("endereço antigo, depois de trocar de domínio", () => {
+  const noAntigo = (caminho: string, method = "GET") => app.request(caminho, { method, headers: { host: "antigo.onrender.com" } });
+
+  it("as páginas vão para o oficial, com o mesmo caminho (regressão: login no antigo não conseguia gravar)", async () => {
+    for (const caminho of ["/painel/AbCdEfGhIj", "/entrar?negocio=1", "/admin/AbCdEfGhIj", "/oauth/autorizar?client_id=1"]) {
+      const r = await noAntigo(caminho);
+      expect([r.status, r.headers.get("location")]).toEqual([302, `${BASE}${caminho}`]);
+    }
+    expect((await app.request("/entrar", { headers: { host: "caderninho.test" } })).status).toBe(200);
+  });
+
+  it("o conector e a saúde continuam respondendo no endereço antigo", async () => {
+    expect((await noAntigo("/ping")).status).toBe(200);
+    expect((await noAntigo("/mcp/link-que-nao-existe-123456789", "POST")).status).toBe(401);
+    expect((await noAntigo("/painel-web/app.js")).status).toBe(200);
   });
 });
 

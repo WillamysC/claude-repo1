@@ -1,0 +1,136 @@
+/* Página de apresentação. Cores, letras e botões vêm de /painel-web/painel.css, para ser o mesmo produto por dentro e por fora. */
+.barra-topo,
+main,
+.rodape {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.barra-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: calc(16px + env(safe-area-inset-top, 0px)) 16px;
+}
+.barra-topo .nome {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.abertura {
+  display: grid;
+  gap: 36px;
+  padding-block: 32px 64px;
+}
+.abertura .texto {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: 1.08rem;
+}
+.abertura h1 {
+  font-size: clamp(2.1rem, 8vw, 3.2rem);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+/* Uma frase por linha: a segunda responde à primeira. */
+.abertura h1 span {
+  display: block;
+}
+.btn.principal {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: transparent;
+  padding: 14px 22px;
+  font-size: 1.05rem;
+}
+
+.exemplo {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.exemplo .fala {
+  align-self: flex-end;
+  max-width: 88%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 18px 18px 4px 18px;
+  padding: 12px 16px;
+  font-size: 1.05rem;
+}
+/* A folha: pauta azul e margem vermelha de caderno escolar, sobre o amarelo que marca o fiado no painel. */
+.folha-caderno {
+  --pauta: 52px;
+  background:
+    linear-gradient(to right, transparent 27px, #c8453c66 27px 29px, transparent 29px),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--pauta) - 1px), #1f5fbf3d calc(var(--pauta) - 1px) var(--pauta)),
+    var(--marca);
+  color: var(--marca-ink);
+  border-radius: 6px 16px 16px 6px;
+  overflow: hidden;
+}
+.folha-caderno .linha {
+  height: var(--pauta);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px 0 42px;
+  font-weight: 600;
+}
+.folha-caderno .oque {
+  flex: 1;
+  min-width: 0;
+  font-weight: 400;
+}
+.folha-caderno b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.folha-caderno .entrou::before {
+  content: "− ";
+}
+
+.usos {
+  border-top: 1px solid var(--line);
+  padding-block: 48px;
+  display: grid;
+  gap: 28px 48px;
+}
+.usos h2 {
+  font-size: 1.6rem;
+}
+.uso {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.uso h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.uso p {
+  color: var(--muted);
+  max-width: 52ch;
+}
+.rodape {
+  padding-block: 20px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 800px) {
+  .abertura {
+    grid-template-columns: 1.1fr 1fr;
+    align-items: center;
+    gap: 64px;
+    padding-block: 72px 96px;
+  }
+  .usos {
+    grid-template-columns: 1fr 1fr;
+  }
+  .usos h2 {
+    grid-column: 1 / -1;
+  }
+}
