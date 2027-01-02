@@ -5,15 +5,21 @@ import { normalizarChavePix } from "../../dominio/chave-pix.js";
 import { custosFixosVigentes, definirCustoFixo } from "../../dominio/custos-fixos.js";
 import { hojeEm } from "../../dominio/datas.js";
 import type { Centavos as ValorCentavos } from "../../dominio/dinheiro.js";
-import { camposDesconhecidos, CAMPOS_COBRANCA, MODELO_COBRANCA_PADRAO, modeloParaGravar } from "../../dominio/modelo-cobranca.js";
+import {
+  camposDesconhecidos,
+  MODELO_COBRANCA,
+  MODELO_COMPROVANTE,
+  modeloParaGravar,
+  type ModeloMensagem,
+} from "../../dominio/modelos-mensagem.js";
 import { ajustarNegocio, faltasDoPix, type AjusteNegocio, type Negocio } from "../../dominio/negocio.js";
 import { normalizar } from "../../dominio/resolucao.js";
 import { exigir, type ComNegocio, type RotaComNegocio } from "../comum.js";
 import { Centavos, lerCorpoJson, Nome, type Lido } from "./validacao.js";
 
 /**
- * Tela Ajustes: o que antes só dava para mudar pelo chat (configurar_negocio, definir_custo_fixo), mais o prazo e o
- * texto da cobrança. Só a dona. Cada cartão da tela manda só os próprios campos.
+ * Tela Ajustes: o que antes só dava para mudar pelo chat (configurar_negocio, definir_custo_fixo), mais o prazo e os
+ * textos do WhatsApp. Só a dona. Cada cartão da tela manda só os próprios campos.
  *
  *   GET   /api/painel/<token>/ajustes   → AjustesPainel
  *   PATCH /api/painel/<token>/ajustes   campo ausente não mexe; vazio ou null apaga → AjustesPainel
@@ -28,6 +34,7 @@ const Ajustes = z.object({
   diasCobrar: z.number().int().min(1).max(365).optional(),
   metaLucroCentavos: Centavos.nullable().optional(),
   modeloCobranca: z.string().max(1000).optional(),
+  modeloComprovante: z.string().max(1000).optional(),
   contasFixas: z.array(ContaFixa).max(50).optional(),
 });
 type Ajustes = z.infer<typeof Ajustes>;
@@ -42,6 +49,8 @@ export interface AjustesPainel {
   metaLucro: ValorCentavos | null;
   modeloCobranca: string;
   modeloPadrao: string;
+  modeloComprovante: string;
+  modeloComprovantePadrao: string;
   contasFixas: { nome: string; valor: ValorCentavos }[];
 }
 
@@ -68,8 +77,10 @@ async function ajustesDoPainel(c: Conexao, neg: Negocio): Promise<AjustesPainel>
     faltasDoPix: faltasDoPix(neg),
     diasCobrar: neg.dias_cobrar,
     metaLucro: neg.meta_lucro_centavos,
-    modeloCobranca: neg.modelo_cobranca ?? MODELO_COBRANCA_PADRAO,
-    modeloPadrao: MODELO_COBRANCA_PADRAO,
+    modeloCobranca: neg.modelo_cobranca ?? MODELO_COBRANCA.padrao,
+    modeloPadrao: MODELO_COBRANCA.padrao,
+    modeloComprovante: neg.modelo_comprovante ?? MODELO_COMPROVANTE.padrao,
+    modeloComprovantePadrao: MODELO_COMPROVANTE.padrao,
     contasFixas: fixos.map((f) => ({ nome: f.nome, valor: f.valor_centavos })),
   };
 }
@@ -82,6 +93,14 @@ function chaveParaGravar(digitada: string | undefined, atual: string | null): Li
   return r.ok ? { ok: true, valor: r.chave } : r;
 }
 
+function textoParaGravar(texto: string | undefined, modelo: ModeloMensagem): Lido<string | null | undefined> {
+  if (texto === undefined) return { ok: true, valor: undefined };
+  const desconhecidos = camposDesconhecidos(texto, modelo);
+  if (!desconhecidos.length) return { ok: true, valor: modeloParaGravar(texto, modelo) };
+  const esperado = modelo.campos.map((c) => `{${c}}`).join(", ");
+  return { ok: false, erro: `Campo que não existe na mensagem (recebi ${desconhecidos.join(", ")}; esperado ${esperado}).` };
+}
+
 const vazioApaga = (texto: string | undefined): string | null | undefined => (texto === "" ? null : texto);
 
 /**
@@ -90,11 +109,10 @@ const vazioApaga = (texto: string | undefined): string | null | undefined => (te
  *   ajusteDoPedido({ pixCidade: "" }, neg) // { ok: true, valor: { pixCidade: null, ... } }
  */
 export function ajusteDoPedido(a: Ajustes, neg: Pick<Negocio, "pix_chave">): Lido<AjusteNegocio> {
-  const desconhecidos = camposDesconhecidos(a.modeloCobranca ?? "");
-  if (desconhecidos.length) {
-    const esperado = CAMPOS_COBRANCA.map((c) => `{${c}}`).join(", ");
-    return { ok: false, erro: `Campo que não existe na mensagem (recebi ${desconhecidos.join(", ")}; esperado ${esperado}).` };
-  }
+  const cobranca = textoParaGravar(a.modeloCobranca, MODELO_COBRANCA);
+  if (!cobranca.ok) return cobranca;
+  const comprovante = textoParaGravar(a.modeloComprovante, MODELO_COMPROVANTE);
+  if (!comprovante.ok) return comprovante;
   const chave = chaveParaGravar(a.pixChave, neg.pix_chave);
   if (!chave.ok) return chave;
   const valor: AjusteNegocio = {
@@ -104,7 +122,8 @@ export function ajusteDoPedido(a: Ajustes, neg: Pick<Negocio, "pix_chave">): Lid
     pixCidade: vazioApaga(a.pixCidade),
     diasCobrar: a.diasCobrar,
     metaLucroCentavos: a.metaLucroCentavos === 0 ? null : a.metaLucroCentavos,
-    modeloCobranca: a.modeloCobranca === undefined ? undefined : modeloParaGravar(a.modeloCobranca),
+    modeloCobranca: cobranca.valor,
+    modeloComprovante: comprovante.valor,
   };
   return { ok: true, valor };
 }

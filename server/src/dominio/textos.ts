@@ -5,9 +5,9 @@
 import type { Cliente } from "./clientes.js";
 import { dataCurta } from "./datas.js";
 import { brl, type Centavos } from "./dinheiro.js";
-import type { Aberto, ItemCompra, Lancamento } from "./livro.js";
+import { somaItens, type Aberto, type ItemCompra, type Lancamento } from "./livro.js";
 import type { ResultadoPeriodo } from "./lucro.js";
-import { MODELO_COBRANCA_PADRAO, preencherCobranca } from "./modelo-cobranca.js";
+import { MODELO_COBRANCA, MODELO_COMPROVANTE, preencherModelo } from "./modelos-mensagem.js";
 
 const RODAPE_DESFAZ = '\n_Errou? Mande "desfaz"._';
 
@@ -86,6 +86,8 @@ export function confirmacaoEstorno(cliente: Cliente, l: Lancamento, saldo: Centa
   return `↩️ Desfeito: ${oQue} de ${cliente.nome}.\n${linhaSaldo(cliente.nome, saldo)}`;
 }
 
+const primeiroNome = (cliente: Cliente): string => cliente.nome.split(/\s+/)[0]!;
+
 export interface DadosCobranca {
   cliente: Cliente;
   negocio: string;
@@ -105,12 +107,53 @@ export function mensagemCobranca(opts: DadosCobranca): string {
   const itens = opts.abertos
     .map((a) => `• ${dataCurta(a.lancamento.ocorreu_em)}: ${descItens(a.lancamento.itens)} (${brl(a.restaCentavos)})`)
     .join("\n");
-  return preencherCobranca(opts.modelo ?? MODELO_COBRANCA_PADRAO, {
-    nome: opts.cliente.nome.split(/\s+/)[0]!,
+  return preencherModelo(MODELO_COBRANCA, opts.modelo, {
+    nome: primeiroNome(opts.cliente),
     negocio: opts.negocio,
     itens,
     valor: brl(opts.saldo),
     pix: opts.pix ? `Pix copia e cola (já com o valor):\n${opts.pix}` : "",
+  });
+}
+
+export interface DadosComprovante {
+  cliente: Cliente;
+  negocio: string;
+  venda: Lancamento;
+  /** Saldo da cliente agora: o comprovante pode ser mandado dias depois da venda. */
+  saldo: Centavos;
+  modelo?: string | null;
+}
+
+/** Com valor combinado ("3 por 5"), o preço de cada item não bate com o total e só confundiria a cliente. */
+function itensDoComprovante(venda: Lancamento): string {
+  const itens = venda.itens ?? [];
+  const comPreco = somaItens(itens) === venda.total_centavos;
+  return itens.map((i) => `• ${qtd(i.qtd)} ${i.nome}${comPreco ? `: ${brl(somaItens([i]))}` : ""}`).join("\n");
+}
+
+function situacaoParaCliente(venda: Lancamento, saldo: Centavos): string {
+  if (venda.valor_centavos === 0) return "Pago ✅";
+  const anotado =
+    venda.pago_na_hora_centavos > 0
+      ? `Pagou ${brl(venda.pago_na_hora_centavos)}, ficou ${brl(venda.valor_centavos)} anotado.`
+      : "Ficou anotado no fiado.";
+  return `${anotado} ${saldo > 0 ? `Saldo total: ${brl(saldo)}.` : "Hoje está tudo quitado ✅"}`;
+}
+
+/**
+ * Comprovante da venda, para a cliente.
+ *
+ *   mensagemComprovante({ cliente: ana, negocio: "Dudus da Vila", venda, saldo: 750 })
+ */
+export function mensagemComprovante(opts: DadosComprovante): string {
+  return preencherModelo(MODELO_COMPROVANTE, opts.modelo, {
+    nome: primeiroNome(opts.cliente),
+    negocio: opts.negocio,
+    data: dataCurta(opts.venda.ocorreu_em),
+    itens: itensDoComprovante(opts.venda),
+    total: brl(opts.venda.total_centavos ?? opts.venda.valor_centavos),
+    situacao: situacaoParaCliente(opts.venda, opts.saldo),
   });
 }
 

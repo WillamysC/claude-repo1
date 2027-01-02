@@ -63,7 +63,8 @@ O princípio 2 ("o LLM interpreta, o servidor decide") continua, mas o LLM agora
 | Painel web lendo do servidor: início, fiado, extrato, lucro | ✅ No ar. Link pedido no chat (`link_painel`), vale 30 dias |
 | Anotar pelo painel: vendas (catálogo ou avulso; fiado, pago ou parte), pagamentos, desfazer, cadastrar e editar clientes | ✅ No ar |
 | Cliente com endereço e observação; Vender no centro da barra, como no app | ✅ No ar |
-| Tela Ajustes no painel (só a dona): nome, Pix, prazo de cobrança, contas fixas, meta e texto da cobrança (migração `011_ajustes_do_painel`) | ✅ Pronto; entra no ar com o merge na `main` |
+| Tela Ajustes no painel (só a dona): nome, Pix, prazo de cobrança, contas fixas, meta e texto da cobrança (migração `011_ajustes_do_painel`) | ✅ No ar |
+| Comprovante da venda pelo WhatsApp, ao anotar no painel e pelo histórico da cliente, com texto editável em Ajustes (migração `013_modelo_comprovante`) | ✅ Pronto; entra no ar com o merge na `main` |
 | Preparação do piloto: registro de uso (sem conteúdo), cadastro em lote, backup semanal cifrado, guia e consultas de métricas (`docs/PILOTO.md`) | ✅ Pronto; entra no ar com o merge na `main` |
 | Piloto de 4 semanas (fase 5) | ⏳ Próximo: seguir `docs/PILOTO.md` |
 | Fase 6, em paralelo com o piloto: equipe por negócio, console do admin e OAuth (seção 0.1) | 6a ✅ base no banco e no conector · 6b ✅ console do admin · 6c ✅ equipe no painel · 6d ✅ login por e-mail e OAuth |

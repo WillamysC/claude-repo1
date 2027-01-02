@@ -874,6 +874,12 @@ select {
   gap: 8px;
 }
 
+/* Confirmação com mais de uma linha (venda e saldo). */
+.quebra {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Com selo e dois botões, o nome do negócio não cabe ao lado no celular: os botões descem em vez de espremer o nome. */
 .top {
   flex-wrap: wrap;

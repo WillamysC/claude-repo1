@@ -427,4 +427,11 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Comprovante da venda pelo WhatsApp: texto editado na tela Ajustes; null usa o padrão.
+    nome: "013_modelo_comprovante",
+    sql: /* sql */ `
+alter table negocio add column modelo_comprovante text check (char_length(modelo_comprovante) <= 1000);
+`,
+  },
 ];
