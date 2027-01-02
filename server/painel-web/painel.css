@@ -808,6 +808,64 @@ select {
   padding: 6px 10px;
   flex: none;
 }
+/* ---- Logomarca do negócio ---- */
+.logomarca {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+  object-fit: contain;
+  /* Branco também no tema escuro: a maioria das logomarcas é desenhada para fundo claro. */
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+.logomarca.iniciais {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  background: var(--marca);
+  color: var(--marca-ink);
+  border-color: transparent;
+}
+.selo {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  flex: none;
+}
+.selo .logomarca {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  font-size: 1.2rem;
+}
+.selo::after {
+  content: "✎";
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.7rem;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+.previa-logomarca {
+  display: grid;
+  place-items: center;
+}
+.previa-logomarca .logomarca {
+  width: 128px;
+  height: 128px;
+  border-radius: 24px;
+  font-size: 2.6rem;
+}
 
 /* Ajustes: uma conta fixa por linha (nome, valor, tirar). */
 .conta-linha {
@@ -819,5 +877,20 @@ select {
 /* Confirmação com mais de uma linha (venda e saldo). */
 .quebra {
   white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Com selo e dois botões, o nome do negócio não cabe ao lado no celular: os botões descem em vez de espremer o nome. */
+.top {
+  flex-wrap: wrap;
+}
+.top > .row.grow {
+  flex: 1 1 auto;
+}
+.top > .row:last-child {
+  margin-left: auto;
+}
+.top h1 {
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }

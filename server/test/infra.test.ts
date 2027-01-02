@@ -132,6 +132,7 @@ describe("estáticos do painel", () => {
       "app.js",
       "comprovante.js",
       "equipe.js",
+      "logomarca.js",
       "painel.css",
       "telas.js",
       "util.js",

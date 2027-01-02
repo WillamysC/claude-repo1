@@ -1,7 +1,7 @@
 "use strict";
 // Painel do Caderninho. Tela "Meu acesso" (fase 6d): trocar o link secreto pelo login com e-mail, conectar e desligar
 // aplicativos, sair. As regras ficam no servidor (/api/painel/<token>/acesso).
-// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, equipe.js, acesso.js, app.js.
+// Scripts comuns carregados em ordem: util.js, telas.js, acoes.js, logomarca.js, equipe.js, acesso.js, app.js.
 let meuAcesso = null,
   pedidoEmail = "";
 

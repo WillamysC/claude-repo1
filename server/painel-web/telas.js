@@ -26,8 +26,9 @@ function renderAbas(atual) {
     .join("");
 }
 
-function cabecalho(titulo, sub, extra = "") {
-  return `<header class="top"><div class="stack" style="gap:2px"><span class="small muted">${esc(sub)}</span><h1>${esc(titulo)}</h1></div>
+// Nas outras telas o selo só aparece com logomarca: as iniciais soltas ao lado de "Fiado" não dizem nada.
+function cabecalho(titulo, sub, extra = "", selo = dados.negocio.logomarca ? seloLogomarca() : "") {
+  return `<header class="top"><div class="row grow">${selo}<div class="stack grow" style="gap:2px"><span class="small muted">${esc(sub)}</span><h1>${esc(titulo)}</h1></div></div>
     <div class="row" style="gap:6px">${extra}<button class="mini" data-act="atualizar" aria-label="Atualizar">Atualizar</button></div></header>`;
 }
 
@@ -55,7 +56,7 @@ function telaInicio() {
   const d = dados,
     m = d.mes;
   const cobrar = d.fiado.devedores.filter((x) => x.dias >= d.negocio.diasCobrar);
-  let h = cabecalho(d.negocio.nome || "Caderninho", dataLonga(d.hoje), botaoAjustes());
+  let h = cabecalho(d.negocio.nome || "Caderninho", dataLonga(d.hoje), botaoAjustes(), seloInicio());
   h += `<section class="stats" aria-label="Resumo">
     <div class="stat fiado"><span class="eyebrow">No fiado</span><b>${brl(d.fiado.total)}</b><span class="small">${d.fiado.devedores.length} cliente${d.fiado.devedores.length === 1 ? "" : "s"}</span></div>
     <div class="stat"><span class="eyebrow">Vendido em ${esc(m.nome)}</span><b>${brl(m.receita)}</b><span class="small muted">${m.vendas} venda${m.vendas === 1 ? "" : "s"}</span></div>
