@@ -30,6 +30,8 @@ export function exemploNegocio(extra: Partial<Negocio> = {}): Negocio {
     meta_lucro_centavos: null,
     situacao: "ativo",
     equipe_liberada: false,
+    dias_cobrar: 7,
+    modelo_cobranca: null,
     ...extra,
   };
 }

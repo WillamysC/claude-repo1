@@ -14,6 +14,8 @@ export interface VocePainel {
   verLucro: boolean;
   /** Tela Equipe: só a dona, e só depois que o admin liberou para o negócio. */
   gerirEquipe: boolean;
+  /** Tela Ajustes: nome, Pix, contas fixas, meta e texto da cobrança. */
+  configurar: boolean;
   /** Mostrar quem anotou cada lançamento (o negócio tem a tela Equipe liberada). */
   mostrarAutor: boolean;
 }
@@ -27,7 +29,7 @@ export type ResumoDoPapel = Omit<ResumoPainel, "mes"> & { mes: MesPainel | MesDa
 /**
  * Permissões do painel para a sessão.
  *
- *   vocePainel(sessao) // { papel: "membro", verLucro: false, gerirEquipe: false, mostrarAutor: true }
+ *   vocePainel(sessao) // { papel: "membro", verLucro: false, gerirEquipe: false, configurar: false, mostrarAutor: true }
  */
 export function vocePainel(sessao: Sessao): VocePainel {
   const liberada = sessao.negocio.equipe_liberada;
@@ -35,6 +37,7 @@ export function vocePainel(sessao: Sessao): VocePainel {
     papel: sessao.papel,
     verLucro: pode(sessao.papel, "ver_lucro"),
     gerirEquipe: liberada && pode(sessao.papel, "gerir_equipe"),
+    configurar: pode(sessao.papel, "configurar_negocio"),
     mostrarAutor: liberada,
   };
 }
