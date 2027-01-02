@@ -400,4 +400,12 @@ do $$ begin
 end $$;
 `,
   },
+  {
+    // Tela Ajustes do painel: prazo para entrar em "Pra cobrar" e texto da cobrança. Os padrões mantêm o que já valia.
+    nome: "011_ajustes_do_painel",
+    sql: /* sql */ `
+alter table negocio add column dias_cobrar int not null default 7 check (dias_cobrar between 1 and 365);
+alter table negocio add column modelo_cobranca text check (char_length(modelo_cobranca) <= 1000);
+`,
+  },
 ];

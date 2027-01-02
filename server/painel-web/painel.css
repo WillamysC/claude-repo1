@@ -808,3 +808,10 @@ select {
   padding: 6px 10px;
   flex: none;
 }
+
+/* Ajustes: uma conta fixa por linha (nome, valor, tirar). */
+.conta-linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px auto;
+  gap: 8px;
+}

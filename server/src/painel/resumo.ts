@@ -54,7 +54,7 @@ export interface ProdutoPainel {
 }
 
 export interface ResumoPainel {
-  negocio: { nome: string | null; temPix: boolean; metaLucro: Centavos | null };
+  negocio: { nome: string | null; temPix: boolean; metaLucro: Centavos | null; diasCobrar: number };
   hoje: string;
   mes: MesPainel;
   fiado: { total: Centavos; devedores: DevedoraPainel[] };
@@ -177,7 +177,7 @@ export async function montarResumoPainel(c: Conexao, neg: Negocio): Promise<Resu
     listarProdutos(c, neg.id),
   ]);
   return {
-    negocio: { nome: neg.nome, temPix: temPix(neg), metaLucro: neg.meta_lucro_centavos },
+    negocio: { nome: neg.nome, temPix: temPix(neg), metaLucro: neg.meta_lucro_centavos, diasCobrar: neg.dias_cobrar },
     hoje,
     // O mês atual sempre já começou, então calcularMes não volta null aqui.
     mes: mesDoPainel(mes!),
